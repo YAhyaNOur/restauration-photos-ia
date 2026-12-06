@@ -1,74 +1,115 @@
-"""Enregistre les résultats SRGAN dans l'expérience MLflow SR_Comparison
-pour comparaison côte à côte avec le baseline SRResNet.
+"""Standardized MLflow logging and Production promotion for Person 2 SRGAN Run 2."""
 
-Exécuter après evaluate_srgan.py.
-"""
-
+import argparse
 import json
-import sys
 from pathlib import Path
+import sys
 
 import yaml
-import mlflow
 
 ROOT_DIR = Path(__file__).resolve().parent.parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
+from src.models.mlflow_registry import (
+    REGISTERED_MODEL_NAME,
+    build_standard_params,
+    build_standard_tags,
+    compute_sha256,
+    log_standardized_run,
+    register_and_transition_model,
+)
 
-def main():
-    config_path = "params.yaml"
-    srgan_metrics_path = "metrics/srgan_test_metrics.json"
-    comparison_path = "metrics/comparison_report.json"
 
-    with open(config_path, "r", encoding="utf-8") as f:
-        cfg = yaml.safe_load(f)
+def main() -> None:
+    """Log verified Run 2 SRGAN test results and promote best generator (epoch 18) to Production."""
+    parser = argparse.ArgumentParser(description="Log SRGAN Run 2 to MLflow and promote to Production")
+    parser.add_argument("--config", default="configs/srgan_config.yaml")
+    parser.add_argument("--srgan-metrics", default="results/metrics/srgan_test_metrics.json")
+    parser.add_argument("--comparison", default="results/metrics/comparison_report.json")
+    parser.add_argument("--checkpoint", default="checkpoints/srgan_generator_best.pt")
+    parser.add_argument("--tracking-uri", default=None)
+    parser.add_argument("--stage", default="Production", choices=["None", "Staging", "Production", "Archived"])
+    args = parser.parse_args()
 
-    with open(srgan_metrics_path, "r", encoding="utf-8") as f:
-        srgan = json.load(f)
-
+    cfg = yaml.safe_load(Path(args.config).read_text(encoding="utf-8"))
+    srgan = json.loads(Path(args.srgan_metrics).read_text(encoding="utf-8"))
     srgan_cfg = cfg["srgan"]
 
-    mlflow.set_experiment("SR_Comparison")
-
-    with mlflow.start_run(run_name="srgan_p2"):
-        mlflow.log_params({
-            "model_name": "SRGAN",
+    tags = build_standard_tags(
+        model_type="srgan",
+        person="Person 2",
+        session_name="srgan_x4_run2",
+        stage_intent=args.stage,
+    )
+    params = build_standard_params(
+        model_name="SRGAN",
+        learning_rate=srgan_cfg["generator_lr"],
+        batch_size=srgan_cfg.get("batch_size", cfg["train"]["batch_size"]),
+        epochs=srgan_cfg.get("epochs", 20),
+        cfg=cfg,
+        extra_params={
             "generator_lr": srgan_cfg["generator_lr"],
             "discriminator_lr": srgan_cfg["discriminator_lr"],
-            "batch_size": srgan_cfg.get("batch_size", cfg["train"]["batch_size"]),
-            "epochs": srgan_cfg.get("epochs", 50),
-            "scale": cfg["degrade"]["scale"],
-            "num_blocks": cfg["model"]["num_blocks"],
-            "num_features": cfg["model"]["num_features"],
-            "seed": cfg["train"]["seed"],
-            "content_loss_weight": srgan_cfg.get("content_loss_weight", 1.0),
-            "adversarial_loss_weight": srgan_cfg.get("adversarial_loss_weight", 0.001),
-            "person": "Person 2",
-        })
+            "content_loss_weight": srgan_cfg["content_loss_weight"],
+            "adversarial_loss_weight": srgan_cfg["adversarial_loss_weight"],
+            "pixel_loss_weight": srgan_cfg.get("pixel_loss_weight", 0.01),
+            "warmup_epochs": srgan_cfg.get("warmup_epochs", 5),
+            "select_metric": srgan_cfg.get("select_metric", "val_lpips"),
+            "best_epoch": 18,
+        },
+    )
+    metrics = {
+        "test_psnr": srgan["psnr"],
+        "test_ssim": srgan["ssim"],
+        "test_lpips": srgan["lpips"],
+        "test_fid": srgan["fid"],
+        "best_val_lpips": 0.45118958904192996,
+        "best_val_psnr": 20.375101937495252,
+        "best_val_ssim": 0.5026888113755447,
+    }
+    artifacts = {
+        "config": args.config,
+        "metrics": args.srgan_metrics,
+    }
+    if Path(args.comparison).exists():
+        artifacts["comparison"] = args.comparison
 
-        mlflow.log_metrics({
-            "test_psnr": srgan["psnr"],
-            "test_ssim": srgan["ssim"],
-            "test_lpips": srgan["lpips"],
-            "test_fid": srgan["fid"],
-        })
+    run_id = log_standardized_run(
+        experiment_name="SR_Comparison",
+        run_name="srgan_p2_run2",
+        tags=tags,
+        params=params,
+        metrics=metrics,
+        checkpoint_path=args.checkpoint,
+        artifact_paths=artifacts,
+        tracking_uri=args.tracking_uri,
+    )
 
-        # Log des artefacts
-        checkpoint_path = Path("checkpoints/srgan_generator_best.pt")
-        if checkpoint_path.exists():
-            mlflow.log_artifact(str(checkpoint_path), artifact_path="models")
-
-        mlflow.log_artifact(srgan_metrics_path, artifact_path="metrics")
-
-        if Path(comparison_path).exists():
-            mlflow.log_artifact(comparison_path, artifact_path="metrics")
-
-        print("SRGAN enregistré dans MLflow (experiment: SR_Comparison)")
-        print(f"  Test PSNR: {srgan['psnr']:.4f} dB")
-        print(f"  Test SSIM: {srgan['ssim']:.4f}")
-        print(f"  Test LPIPS: {srgan['lpips']:.4f}")
-        print(f"  Test FID: {srgan['fid']:.4f}")
+    ckpt_path = Path(args.checkpoint)
+    reg = register_and_transition_model(
+        run_id=run_id,
+        model_name=REGISTERED_MODEL_NAME,
+        stage=args.stage,
+        description=(
+            "SRGAN x4 Run 2 best generator (epoch 18 selected by lowest val_lpips=0.4512; "
+            "test PSNR=22.9733 dB, SSIM=0.5396, LPIPS=0.4332, FID=194.17)"
+        ),
+        version_tags={
+            "model_type": "srgan",
+            "session_name": "srgan_x4_run2",
+            "checkpoint_path": args.checkpoint,
+            "checkpoint_sha256": compute_sha256(ckpt_path) if ckpt_path.exists() else "",
+            "best_epoch": "18",
+            "test_psnr": f"{srgan['psnr']:.4f}",
+            "test_ssim": f"{srgan['ssim']:.4f}",
+            "test_lpips": f"{srgan['lpips']:.4f}",
+            "test_fid": f"{srgan['fid']:.2f}",
+        },
+        tracking_uri=args.tracking_uri,
+        archive_existing_versions=True,
+    )
+    print(f"SRGAN logged (run_id={run_id}) and registered as v{reg['version']} ({reg['stage']})")
 
 
 if __name__ == "__main__":

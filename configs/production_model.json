@@ -1,0 +1,27 @@
+{
+  "model_name": "SRGAN",
+  "registered_model_name": "SR_SuperResolution_Generator",
+  "stage": "Production",
+  "alias": "production",
+  "session_name": "srgan_x4_run2",
+  "epoch": 18,
+  "selection_metric": "val_lpips",
+  "selection_value": 0.45118958904192996,
+  "checkpoint_path": "checkpoints/srgan_generator_best.pt",
+  "checkpoint_sha256": "134dd682b1350755f5e5f130800f7b6d1e27b00cb989f5aa2891af3db7cdf307",
+  "config_path": "configs/srgan_config.yaml",
+  "git_commit": "d192e134ba0f13564ee14529d65a847f41c51a34",
+  "metrics": {
+    "val_psnr": 20.375101937495252,
+    "val_ssim": 0.5026888113755447,
+    "val_lpips": 0.45118958904192996,
+    "test_psnr": 22.97329880242239,
+    "test_ssim": 0.5395975785702467,
+    "test_lpips": 0.43316837787628176,
+    "test_fid": 194.16952514648438,
+    "test_n_patches": 400,
+    "test_crops_per_image": 4
+  },
+  "mlflow_version": "2",
+  "mlflow_run_id": "03170e22bda24efc94c90dc56460c08c"
+}
