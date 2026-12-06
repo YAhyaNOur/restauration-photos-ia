@@ -1,0 +1,41 @@
+{
+  "timestamp_utc": "2026-12-06T21:21:10Z",
+  "production_model": {
+    "model_name": "SuperResolution_X4",
+    "version": "2",
+    "stage": "Production",
+    "model_family": "srgan",
+    "checkpoint_path": "checkpoints/srgan_generator_best.pt"
+  },
+  "inference_latency": {
+    "n_inferences": 18,
+    "device": "cpu",
+    "input_resolution": "64x64",
+    "output_resolution": "256x256",
+    "mean_ms": 276.89477222318396,
+    "std_ms": 34.47710358238631,
+    "p50_ms": 270.0845500003197,
+    "p95_ms": 334.3318149996776,
+    "p99_ms": 334.8201230022096,
+    "min_ms": 212.69240000401624,
+    "max_ms": 334.9422000028426,
+    "throughput_img_per_sec": 3.6114802456218835,
+    "sla_threshold_ms": 250.0,
+    "sla_breaches": 14,
+    "sla_ok": false
+  },
+  "data_drift": {
+    "in_distribution_status": "OK",
+    "in_distribution_drift_detected": false,
+    "in_distribution_max_psi": 0.15472035487916144,
+    "simulated_drift_status": "ALERT",
+    "simulated_drift_detected": true,
+    "simulated_drift_max_psi": 3.1743673741791216
+  },
+  "artifacts": {
+    "reference_profile": "results/monitoring/reference_profile.json",
+    "drift_report": "results/monitoring/drift_report.json",
+    "inference_log_jsonl": "results/monitoring/inference_metrics.jsonl",
+    "summary_figure": "results/figures/monitoring_summary.png"
+  }
+}

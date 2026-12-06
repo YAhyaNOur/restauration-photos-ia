@@ -161,4 +161,47 @@ Pour restaurer une image dégradée basse résolution :
 
 ```bash
 python src/predict.py --input chemin/vers/image_lr.png --output chemin/vers/image_restauree.png --checkpoint checkpoints/srresnet_best.pt
+# Ou directement avec le meilleur modèle en Production :
+python src/predict.py --input chemin/vers/image_lr.png --output chemin/vers/image_restauree.png --use-production
+```
+
+---
+
+## 6. Personne 2 : SRGAN, Registre MLflow, Monitoring & API
+
+### 6.1 Résultats finaux (test split, 100 images × 4 patchs = 400 patchs)
+
+| Modèle | PSNR (dB) ↑ | SSIM ↑ | LPIPS ↓ | FID ↓ |
+|---|---:|---:|---:|---:|
+| Bicubique | 22.7118 | 0.5378 | 0.7697 | 236.63 |
+| SRResNet (baseline) | **23.6237** | **0.5917** | 0.5829 | 220.49 |
+| SRGAN (run 2, epoch 18) | 22.9733 | 0.5396 | **0.4332** | **194.17** |
+
+### 6.2 Standardisation MLflow & Registre (`Staging` / `Production`)
+
+- Schéma unifié (`src/mlops/mlflow_standard.py`) : mêmes tags (`project`, `task`, `dataset`, `model_family`, `model_name`, `author`, `schema_version`), mêmes hyperparamètres et mêmes métriques (`test_psnr`, `test_ssim`, `test_lpips`, `test_fid`) pour tous les runs dans l'expérience `SR_Comparison`.
+- Gestion du cycle de vie (`src/mlops/registry.py`) pour le modèle enregistré `SuperResolution_X4` (`sqlite:///mlflow.db`) :
+  - v1 (`SRResNet` baseline) : `Staging` → `Production` → `Archived` lors de la promotion de v2.
+  - v2 (`SRGAN` run 2) : `Staging` → validation automatique (LPIPS ↓, FID ↓, garde PSNR) → `Production`.
+
+### 6.3 Monitoring (temps d'inférence & dérive des données)
+
+- Module `src/mlops/monitoring.py` :
+  - Mesure la latence d'inférence (`mean_ms`, `p50_ms`, `p95_ms`, `p99_ms`, débit et respect du SLA) sur `results/monitoring/inference_metrics.jsonl`.
+  - Détecte la dérive des données d'entrée (luminosité, contraste, netteté, bruit haute fréquence, canaux RGB) via PSI, test KS et z-score (`results/monitoring/drift_report.json` et `results/figures/monitoring_summary.png`).
+
+### 6.4 Intégration API : chemin du modèle en Production
+
+```python
+from src.mlops.production_model import get_production_model_path, load_production_model
+
+ckpt_path = get_production_model_path()          # résout le modèle Production depuis MLflow / configs/production_model.json
+model, device, meta = load_production_model()    # prêt pour l'inférence FastAPI
+```
+
+En ligne de commande :
+```bash
+python -m src.mlops.run_mlops --fresh
+python -m src.mlops.production_model --verify
+pytest -v tests/test_mlops.py
 ```

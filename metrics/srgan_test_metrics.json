@@ -1,0 +1,14 @@
+{
+  "split": "test",
+  "model": "SRGAN",
+  "psnr": 22.97329880242239,
+  "ssim": 0.5395975785702467,
+  "lpips": 0.43316837787628176,
+  "fid": 194.16952514648438,
+  "protocol": {
+    "split": "test",
+    "crops_per_image": 4,
+    "n_patches": 400,
+    "fid_features": 2048
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "model_name": "SuperResolution_X4",
+  "experiment_name": "SR_Comparison",
+  "tracking_uri": "sqlite:///C:/Users/nasri/Downloads/Person2_SRGAN_final/Person2_SRGAN/mlflow.db",
+  "runs": {
+    "bicubic": "3e968bfe948b4415a15b8aa6d40145ba",
+    "srresnet": "f2ebff6d38f54992b527773f98809799",
+    "srgan": "c960a658fdd44d398b60cad20fc0350e"
+  },
+  "promotion_gate": {
+    "approved": true,
+    "reasons": [
+      "LPIPS improved: 0.5829 -> 0.4332 (delta=-0.1497)",
+      "FID improved: 220.49 -> 194.17 (delta=-26.32)",
+      "PSNR drop within guard (-0.65 dB >= -1.50 dB)"
+    ],
+    "deltas": {
+      "psnr_delta": -0.650404948419741,
+      "lpips_delta": -0.14969914317131044,
+      "fid_delta": -26.321029663085938
+    },
+    "max_psnr_drop": 1.5
+  },
+  "production_version": "2",
+  "production_pointer": "configs/production_model.json",
+  "versions": [
+    {
+      "version": 1,
+      "current_stage": "Archived",
+      "run_id": "f2ebff6d38f54992b527773f98809799",
+      "model_family": "srresnet",
+      "checkpoint_path": "checkpoints/person1_baseline/srresnet_best.pt"
+    },
+    {
+      "version": 2,
+      "current_stage": "Production",
+      "run_id": "c960a658fdd44d398b60cad20fc0350e",
+      "model_family": "srgan",
+      "checkpoint_path": "checkpoints/srgan_generator_best.pt"
+    }
+  ]
+}
