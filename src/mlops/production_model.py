@@ -91,9 +91,7 @@ def get_production_model_info(
                 "tracking_uri": uri,
                 "checkpoint_path": rel_ckpt,
                 "checkpoint_abspath": str(ckpt_path.resolve()) if ckpt_path is not None else None,
-                "metrics": {
-                    k: run.data.metrics.get(k) for k in ("test_psnr", "test_ssim", "test_lpips", "test_fid")
-                },
+                "metrics": {k: run.data.metrics.get(k) for k in ("test_psnr", "test_ssim", "test_lpips", "test_fid")},
             }
     except Exception:
         pass

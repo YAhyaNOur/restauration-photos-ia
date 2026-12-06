@@ -34,13 +34,7 @@ def extract_image_features(image: Image.Image) -> Dict[str, float]:
 
     # Discrete Laplacian high-pass residual for noise / compression artifacts
     padded = np.pad(gray, 1, mode="edge")
-    lap = (
-        padded[:-2, 1:-1]
-        + padded[2:, 1:-1]
-        + padded[1:-1, :-2]
-        + padded[1:-1, 2:]
-        - 4.0 * padded[1:-1, 1:-1]
-    )
+    lap = padded[:-2, 1:-1] + padded[2:, 1:-1] + padded[1:-1, :-2] + padded[1:-1, 2:] - 4.0 * padded[1:-1, 1:-1]
 
     return {
         "width": float(w),

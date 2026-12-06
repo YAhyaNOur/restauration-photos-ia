@@ -154,18 +154,9 @@ def test_registry_promotion_and_api_resolver(tmp_path: Path):
 
 def test_monitoring_latency_and_data_drift(tmp_path: Path):
     rng = np.random.default_rng(7)
-    ref_imgs = [
-        Image.fromarray(rng.integers(90, 170, size=(32, 32, 3), dtype=np.uint8))
-        for _ in range(40)
-    ]
-    in_dist_imgs = [
-        Image.fromarray(rng.integers(90, 170, size=(32, 32, 3), dtype=np.uint8))
-        for _ in range(25)
-    ]
-    drifted_imgs = [
-        Image.fromarray(rng.integers(10, 45, size=(32, 32, 3), dtype=np.uint8))
-        for _ in range(25)
-    ]
+    ref_imgs = [Image.fromarray(rng.integers(90, 170, size=(32, 32, 3), dtype=np.uint8)) for _ in range(40)]
+    in_dist_imgs = [Image.fromarray(rng.integers(90, 170, size=(32, 32, 3), dtype=np.uint8)) for _ in range(25)]
+    drifted_imgs = [Image.fromarray(rng.integers(10, 45, size=(32, 32, 3), dtype=np.uint8)) for _ in range(25)]
 
     profile = build_reference_profile(ref_imgs, out_path=tmp_path / "ref.json")
     in_report = detect_data_drift(profile, [extract_image_features(im) for im in in_dist_imgs])
