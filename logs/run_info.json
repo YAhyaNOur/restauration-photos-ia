@@ -1,0 +1,11 @@
+{
+  "session_name": "srgan_x4_run2",
+  "run_mode": "full",
+  "device": "cuda",
+  "gpu_name": "Tesla T4",
+  "git_commit": "d192e134ba0f13564ee14529d65a847f41c51a34",
+  "epochs_completed": 20,
+  "training_duration_seconds": 6938.317430496216,
+  "created_utc": "2026-12-05T20:34:38+00:00",
+  "final_test_done": true
+}

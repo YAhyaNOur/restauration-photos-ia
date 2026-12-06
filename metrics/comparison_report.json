@@ -1,0 +1,38 @@
+{
+  "protocol": {
+    "split": "test",
+    "crops_per_image": 4,
+    "n_patches": 400,
+    "fid_features": 2048
+  },
+  "bicubic": {
+    "model": "Bicubique",
+    "psnr": 22.711824826032547,
+    "ssim": 0.5378167775459588,
+    "lpips": 0.7697164249420166,
+    "fid": 236.6326446533203
+  },
+  "baseline_srresnet": {
+    "model": "SRResNet",
+    "psnr": 23.623703750842132,
+    "ssim": 0.5916718024946749,
+    "lpips": 0.5828675210475922,
+    "fid": 220.4905548095703,
+    "note": "SRResNet recalcul\u00e9 avec le m\u00eame protocole que le SRGAN (PSNR/SSIM par image, LPIPS, FID)."
+  },
+  "srgan": {
+    "model": "SRGAN",
+    "psnr": 22.97329880242239,
+    "ssim": 0.5395975785702467,
+    "lpips": 0.43316837787628176,
+    "fid": 194.16952514648438
+  },
+  "comparison": {
+    "psnr_delta": -0.650404948419741,
+    "ssim_delta": -0.052074223924428176,
+    "lpips_delta": -0.14969914317131044,
+    "fid_delta": -26.321029663085938,
+    "verdict": "Comportement attendu : le SRGAN perd en PSNR/SSIM (mesures pixel \u00e0 pixel) mais gagne en LPIPS/FID (qualit\u00e9 perceptuelle) : images plus nettes. \u00c0 montrer avec metrics/examples/.",
+    "note": "PSNR/SSIM delta positif = SRGAN meilleur ; LPIPS et FID delta N\u00c9GATIF = SRGAN meilleur (plus bas = meilleur)."
+  }
+}

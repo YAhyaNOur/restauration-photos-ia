@@ -1,6 +1,9 @@
 [flake8]
 max-line-length = 120
+extend-ignore = E203
 per-file-ignores =
     src/models/evaluate.py:E402
+    src/models/evaluate_srgan.py:E402
     src/models/train.py:E402
+    src/models/train_srgan.py:E402
     src/predict.py:E402

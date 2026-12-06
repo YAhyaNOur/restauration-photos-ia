@@ -235,9 +235,8 @@ def main():
     if baseline_available:
         dump(args.baseline_out, {"split": args.split, **baseline, "protocol": protocol})
 
-    gain_perceptual = (
-        baseline["lpips"] is not None
-        and (srgan_res["lpips"] < baseline["lpips"] or srgan_res["fid"] < baseline["fid"])
+    gain_perceptual = baseline["lpips"] is not None and (
+        srgan_res["lpips"] < baseline["lpips"] or srgan_res["fid"] < baseline["fid"]
     )
     if baseline["lpips"] is None:
         verdict = "Comparaison perceptuelle impossible sans le checkpoint de la baseline."
@@ -283,12 +282,18 @@ def main():
     print("\n" + "=" * 78)
     print(f"{'Méthode':<12} {'PSNR (dB)':>10} {'SSIM':>8} {'LPIPS ↓':>9} {'FID ↓':>9}")
     print("=" * 78)
-    print(f"{'Bicubique':<12} {fmt(results['Bicubique']['psnr'], 2):>10} {fmt(results['Bicubique']['ssim'], 4):>8} "
-          f"{fmt(results['Bicubique']['lpips'], 4):>9} {fmt(results['Bicubique']['fid'], 2):>9}")
-    print(f"{'SRResNet':<12} {fmt(baseline['psnr'], 2):>10} {fmt(baseline['ssim'], 4):>8} "
-          f"{fmt(baseline['lpips'], 4):>9} {fmt(baseline['fid'], 2):>9}")
-    print(f"{'SRGAN':<12} {fmt(srgan_res['psnr'], 2):>10} {fmt(srgan_res['ssim'], 4):>8} "
-          f"{fmt(srgan_res['lpips'], 4):>9} {fmt(srgan_res['fid'], 2):>9}")
+    print(
+        f"{'Bicubique':<12} {fmt(results['Bicubique']['psnr'], 2):>10} {fmt(results['Bicubique']['ssim'], 4):>8} "
+        f"{fmt(results['Bicubique']['lpips'], 4):>9} {fmt(results['Bicubique']['fid'], 2):>9}"
+    )
+    print(
+        f"{'SRResNet':<12} {fmt(baseline['psnr'], 2):>10} {fmt(baseline['ssim'], 4):>8} "
+        f"{fmt(baseline['lpips'], 4):>9} {fmt(baseline['fid'], 2):>9}"
+    )
+    print(
+        f"{'SRGAN':<12} {fmt(srgan_res['psnr'], 2):>10} {fmt(srgan_res['ssim'], 4):>8} "
+        f"{fmt(srgan_res['lpips'], 4):>9} {fmt(srgan_res['fid'], 2):>9}"
+    )
     print("=" * 78)
     print(verdict)
     print(f"Rapport : {args.comparison_out} | exemples : {args.examples_dir}/")
