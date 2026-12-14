@@ -1,0 +1,14 @@
+{
+  "split": "test",
+  "model": "SRResNet",
+  "psnr": 23.623703750842132,
+  "ssim": 0.5916718024946749,
+  "lpips": 0.5828675210475922,
+  "fid": 220.4905548095703,
+  "protocol": {
+    "split": "test",
+    "crops_per_image": 4,
+    "n_patches": 400,
+    "fid_features": 2048
+  }
+}
