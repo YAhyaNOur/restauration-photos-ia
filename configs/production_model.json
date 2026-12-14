@@ -22,6 +22,6 @@
     "test_n_patches": 400,
     "test_crops_per_image": 4
   },
-  "mlflow_version": "4",
-  "mlflow_run_id": "eb9bb4fec73c4217bdd1ebd6a2320551"
+  "mlflow_version": "6",
+  "mlflow_run_id": "7e68e62f87d64e778e4d87cd17e48284"
 }
