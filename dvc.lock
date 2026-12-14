@@ -11,8 +11,8 @@ stages:
       nfiles: 800
     - path: src/data/degrade.py
       hash: md5
-      md5: 5f89a95eead5900d3f8c4e6577c73869
-      size: 1790
+      md5: 360b2cdde211981854323bc0e74412f2
+      size: 1737
     params:
       params.yaml:
         degrade:
@@ -37,8 +37,8 @@ stages:
       nfiles: 100
     - path: src/data/degrade.py
       hash: md5
-      md5: 5f89a95eead5900d3f8c4e6577c73869
-      size: 1790
+      md5: 360b2cdde211981854323bc0e74412f2
+      size: 1737
     params:
       params.yaml:
         degrade:

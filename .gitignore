@@ -7,3 +7,8 @@ __pycache__/
 mlflow.db
 samples/
 params_test.yaml
+# Donnees generees par les pipelines
+/data/processed/
+# Dataset Kaggle
+DIV2K_Pix2Pix_Kaggle_fixed.zip
+kaggle_dataset/
