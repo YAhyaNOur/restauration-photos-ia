@@ -8,7 +8,9 @@ import sys
 from typing import Any, Callable, Dict, Optional
 
 from fastapi import Body, FastAPI, File, HTTPException, Query, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from mlflow.tracking import MlflowClient
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field
@@ -60,6 +62,26 @@ def create_app(
         description="Super-resolution x4 API backed by Person 2's Production SRGAN, MLflow Registry, and Monitoring.",
         version="1.0.0",
     )
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_credentials=False,
+        allow_methods=["*"],
+        allow_headers=["*"],
+        expose_headers=[
+            "X-Inference-Latency-Ms",
+            "X-Input-Size",
+            "X-Output-Size",
+            "X-Model-Stage",
+            "X-Model-Epoch",
+            "X-Drift-Severity",
+        ],
+    )
+
+    results_dir = PROJECT_ROOT / "results"
+    if results_dir.exists():
+        app.mount("/static/results", StaticFiles(directory=str(results_dir)), name="static_results")
 
     active_provider = provider or get_model_provider()
     app.state.provider = active_provider
@@ -182,6 +204,26 @@ def create_app(
             "run_info": run_info,
             "comparison_report": comparison,
             "final_test_metrics": table,
+        }
+
+    @app.get("/results/gallery")
+    def get_results_gallery() -> Dict[str, Any]:
+        """List saved Run 2 visualizations, test comparisons, and LR sample presets."""
+        vis_dir = PROJECT_ROOT / "results" / "visualizations"
+        ex_dir = PROJECT_ROOT / "results" / "images" / "test_examples"
+        lr_dir = PROJECT_ROOT / "results" / "images" / "lr"
+        plots_dir = PROJECT_ROOT / "results" / "plots"
+
+        def _urls(folder: Path, prefix: str) -> list[Dict[str, str]]:
+            if not folder.exists():
+                return []
+            return [{"name": p.name, "url": f"/static/results/{prefix}/{p.name}"} for p in sorted(folder.glob("*.png"))]
+
+        return {
+            "visualizations": _urls(vis_dir, "visualizations"),
+            "plots": _urls(plots_dir, "plots"),
+            "test_examples": _urls(ex_dir, "images/test_examples"),
+            "sample_lr_patches": _urls(lr_dir, "images/lr"),
         }
 
     @app.post("/predict")

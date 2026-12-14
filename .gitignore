@@ -14,3 +14,5 @@ data/
 mlartifacts/
 .env
 logs/*.jsonl
+frontend/node_modules/
+frontend/dist/

@@ -139,6 +139,10 @@ def test_health_and_models_and_metrics_endpoints():
         assert r_eval.status_code == 200
         ev = r_eval.json()
         assert abs(ev["comparison_report"]["srgan"]["psnr"] - 22.97329880242239) < 1e-6
+
+        r_gal = client.get("/results/gallery")
+        assert r_gal.status_code == 200
+        assert "visualizations" in r_gal.json()
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 

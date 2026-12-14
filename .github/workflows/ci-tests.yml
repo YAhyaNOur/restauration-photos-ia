@@ -50,3 +50,12 @@ jobs:
           push: false
           load: false
           tags: srgan-api:ci
+
+      - name: Valider le build de l'image Docker Frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          file: ./frontend/Dockerfile
+          push: false
+          load: false
+          tags: srgan-frontend:ci
