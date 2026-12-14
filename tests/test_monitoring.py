@@ -1,7 +1,6 @@
 """Tests for inference latency monitoring and input data drift detection."""
 
 from pathlib import Path
-import tempfile
 
 import numpy as np
 from PIL import Image

@@ -217,8 +217,8 @@ stages:
     - *id006
     - path: src/models/evaluate_srgan.py
       hash: md5
-      md5: be75b6b08ac7426307fb45d3eda905df
-      size: 13434
+      md5: 955aa029af3f1d2a1a9b22c740e019c6
+      size: 13465
     params:
       params.yaml:
         data: *id007
