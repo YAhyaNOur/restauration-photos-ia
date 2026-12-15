@@ -1,0 +1,19 @@
+{
+  "model_name": "SuperResolution_X4",
+  "version": "2",
+  "stage": "Production",
+  "alias": "production",
+  "model_family": "srgan",
+  "mlflow_model_uri": "models:/SuperResolution_X4/Production",
+  "mlflow_version_uri": "models:/SuperResolution_X4/2",
+  "mlflow_run_id": "c960a658fdd44d398b60cad20fc0350e",
+  "tracking_uri": "sqlite:///mlflow.db",
+  "checkpoint_path": "checkpoints/srgan_generator_best.pt",
+  "metrics": {
+    "test_psnr": 22.97329880242239,
+    "test_ssim": 0.5395975785702467,
+    "test_lpips": 0.43316837787628176,
+    "test_fid": 194.16952514648438
+  },
+  "updated_utc": "2026-12-06T21:21:02Z"
+}

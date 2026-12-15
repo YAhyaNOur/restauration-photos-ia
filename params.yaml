@@ -18,11 +18,11 @@ data:
 # Hyperparamètres d'entraînement
 train:
   seed: 42
-  batch_size: 4
-  epochs: 10
+  batch_size: 8
+  epochs: 20
   lr: 0.0001
-  num_workers: 0
-  repeat: 8
+  num_workers: 2
+  repeat: 4
 # Architecture du modèle SRResNet
 model:
   scale: 4
@@ -30,16 +30,19 @@ model:
   num_features: 64
   num_blocks: 16
 
-# Hyperparamètres SRGAN (Person 2)
+# Hyperparamètres SRGAN (Person 2 - run 2)
 srgan:
   generator_lr: 0.0001
-  discriminator_lr: 0.0001
-  batch_size: 4
-  epochs: 50
-  content_loss_weight: 1.0
+  discriminator_lr: 0.00005
+  batch_size: 8
+  epochs: 20
+  content_loss_weight: 0.006
   adversarial_loss_weight: 0.001
+  pixel_loss_weight: 0.1
+  warmup_epochs: 5
+  select_metric: val_lpips
   pretrained_generator: checkpoints/srresnet_best.pt
   scheduler:
     enabled: true
-    step_size: 25
-    gamma: 0.5
+    step_size: 10
+    gamma: 0.1

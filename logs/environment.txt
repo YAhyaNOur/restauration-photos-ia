@@ -1,0 +1,14 @@
+python: 3.13.16
+platform: Linux-6.6.159+-x86_64-with-glibc2.39
+torch: 2.14.1+cu130 (CUDA build 13.0)
+gpu: Tesla T4
+repo: https://github.com/YAhyaNOur/restauration-photos-ia
+git commit: d192e134ba0f13564ee14529d65a847f41c51a34
+baseline checkpoint md5 (srresnet_best.pt): 5662911869e63dfa6351234ac761bcbd
+torchvision: 0.29.1+cu130
+lpips: 0.1.4
+torchmetrics: 1.9.0
+torch-fidelity: 0.4.0
+mlflow: 3.18.0
+numpy: 2.4.6
+pillow: 11.3.0
