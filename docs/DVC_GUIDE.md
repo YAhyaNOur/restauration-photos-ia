@@ -3,7 +3,13 @@
 `data/raw.dvc` tracks the raw data location; `dvc.yaml` defines seven existing
 stages: `split`, `degrade_train`, `degrade_valid`, `train`, `evaluate`,
 `train_srgan`, and `evaluate_srgan`. Their dependencies, `params.yaml` sections,
-outputs, and evaluation metrics are declared in the stage definitions. The Google
+outputs, and evaluation metrics are declared in the stage definitions. A tracked
+`dvc.lock` is present, but its recorded `train` and `train_srgan` parameters differ
+from the current `params.yaml`. For example, locked SRResNet uses batch size 4 and
+10 epochs while current params specify 8 and 20; the locked SRGAN settings also
+differ from the current config. Treat the lock/output state as stale until a
+maintainer reconciles it with the intended artifacts. Do not use `dvc repro` as a
+verification shortcut: it can run training and overwrite checkpoints. The Google
 Drive remote is named in `.dvc/config`; local OAuth secrets belong only in ignored
 `.dvc/config.local` and must never appear in Git or logs.
 
