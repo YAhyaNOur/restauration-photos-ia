@@ -20,6 +20,5 @@ checkpoints/
 notebooks/
 docs/
 results/images/
-results/plots/
 results/visualizations/
 logs/*.jsonl

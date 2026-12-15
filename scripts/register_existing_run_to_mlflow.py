@@ -8,6 +8,7 @@ Production to SRGAN Run 2 epoch 18 (v2), and exports `logs/mlflow_registry_expor
 
 import csv
 import json
+import os
 from pathlib import Path
 import sys
 import warnings
@@ -32,10 +33,19 @@ from src.models.mlflow_registry import (
 )
 
 
+def _ensure_experiment(name: str, artifact_root: str | None) -> None:
+    if artifact_root and mlflow.get_experiment_by_name(name) is None:
+        mlflow.create_experiment(name, artifact_location=f"{artifact_root.rstrip('/')}/{name}")
+    mlflow.set_experiment(name)
+
+
 def main() -> None:
     """Populate MLflow experiments and Model Registry from existing Run 2 & baseline artifacts."""
     tracking_uri = get_tracking_uri(db_path=PROJECT_ROOT / "mlflow.db")
     mlflow.set_tracking_uri(tracking_uri)
+    artifact_root = os.environ.get("MLFLOW_ARTIFACT_ROOT")
+    _ensure_experiment("SR_Comparison", artifact_root)
+    _ensure_experiment("SRGAN_SuperResolution", artifact_root)
 
     srgan_cfg = yaml.safe_load((PROJECT_ROOT / "configs" / "srgan_config.yaml").read_text(encoding="utf-8"))
     base_cfg = yaml.safe_load((PROJECT_ROOT / "configs" / "params_repo_snapshot.yaml").read_text(encoding="utf-8"))
@@ -86,7 +96,7 @@ def main() -> None:
         version_tags={
             "model_type": "srresnet",
             "checkpoint_path": "checkpoints/srresnet_best.pt",
-            "checkpoint_sha256": compute_sha256(p1_ckpt),
+            "checkpoint_sha256": compute_sha256(p1_ckpt) if p1_ckpt.exists() else "",
             "epoch": "10",
             "test_psnr": f"{srresnet_metrics['psnr']:.4f}",
             "test_lpips": f"{srresnet_metrics['lpips']:.4f}",
@@ -133,7 +143,8 @@ def main() -> None:
         mlflow.log_metric("best_val_lpips", 0.45118958904192996, step=18)
         mlflow.log_metric("training_duration_seconds", 6938.317430496216)
         mlflow.log_artifact(str(PROJECT_ROOT / "configs" / "srgan_config.yaml"), artifact_path="config")
-        mlflow.log_artifacts(str(PROJECT_ROOT / "results" / "plots"), artifact_path="plots")
+        if (PROJECT_ROOT / "results" / "plots").exists():
+            mlflow.log_artifacts(str(PROJECT_ROOT / "results" / "plots"), artifact_path="plots")
         train_run_id = train_run.info.run_id
 
     # 3. Log SRGAN Run 2 final comparison run -> Production
@@ -167,7 +178,7 @@ def main() -> None:
             "model_type": "srgan",
             "session_name": "srgan_x4_run2",
             "checkpoint_path": "checkpoints/srgan_generator_best.pt",
-            "checkpoint_sha256": compute_sha256(p2_ckpt),
+            "checkpoint_sha256": compute_sha256(p2_ckpt) if p2_ckpt.exists() else "",
             "best_epoch": "18",
             "test_psnr": f"{srgan_metrics['psnr']:.4f}",
             "test_ssim": f"{srgan_metrics['ssim']:.4f}",

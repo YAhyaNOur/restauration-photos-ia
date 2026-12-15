@@ -13,10 +13,12 @@ COPY src/ ./src/
 COPY backend/ ./backend/
 COPY configs/ ./configs/
 COPY results/metrics/ ./results/metrics/
+COPY results/plots/ ./results/plots/
 COPY metrics/ ./metrics/
+COPY scripts/register_existing_run_to_mlflow.py ./scripts/register_existing_run_to_mlflow.py
 COPY params.yaml .
 
-RUN mkdir -p checkpoints logs
+RUN mkdir -p checkpoints logs mlflow_store
 
 EXPOSE 8000
 
