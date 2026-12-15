@@ -29,19 +29,25 @@ Evaluation requires the existing data and checkpoints. Its outputs are written t
 temporary directory and returned to the flow caller; existing project metric reports
 are not overwritten. No metric values are synthesized by the flow.
 
-## Prefect server profile
+## Prefect server, deployment, worker, and schedule
 
-Start the optional server from Docker Compose:
+The optional `orchestration` Compose profile includes the Prefect server, an
+idempotent deployment bootstrap, and a process worker. The bootstrap creates the
+`srgan-local-process` pool if needed, then applies the checked-in `prefect.yaml`
+deployments. Project files are mounted read-only in the deployment and worker
+containers. Start the services with:
 
 ```powershell
-docker compose --profile orchestration up -d prefect-server
-$env:PREFECT_API_URL = "http://127.0.0.1:4200/api"
-python -m src.orchestration.prefect_flow --mode validate
+docker compose --profile orchestration up -d prefect-server prefect-deploy prefect-worker
+docker compose --profile orchestration ps
 ```
 
-The server persists its own metadata in the separate `prefect_data` named volume.
-The Python flow executes locally in the caller's Python environment; this avoids a
-container without the project evaluation dependencies or the host's DVC data.
+The server persists metadata in the separate `prefect_data` named volume. The
+weekly validation schedule remains paused in `prefect.yaml`; deployment does not
+activate it. The worker runs flow code from the mounted project. The Prefect base
+image supports read-only validation; evaluation also requires the project ML
+dependencies and local data/checkpoints to be available to the worker. Evaluation
+continues to write only to a temporary directory.
 
 ## Training boundary
 
@@ -53,15 +59,18 @@ exists in this flow until a separately reviewed output-isolation design is appro
 
 ## Deployments, schedule, and new-data requests
 
-`prefect.yaml` declares a weekly validation deployment with its schedule initially paused, plus a separate manual `new-data-request-review` deployment. The latter checks that `data/raw.dvc` exists and reports whether local inputs satisfy the existing pipeline prerequisites. It never runs `dvc pull`, `dvc repro`, evaluation, or training. Enable the weekly schedule only after the team has configured and verified a local process work pool and worker on a machine with the repository and intended DVC state.
+`prefect.yaml` declares the weekly validation deployment with its schedule initially
+paused, plus a separate manual `new-data-request-review` deployment. The latter
+checks that `data/raw.dvc` exists and reports whether local inputs satisfy existing
+pipeline prerequisites. It never runs `dvc pull`, `dvc repro`, evaluation, or
+training. Inspect both deployments in the Prefect UI at `http://localhost:4200`.
+Activate the weekly schedule only after the team approves periodic validation and
+confirms the worker has the intended DVC state. The new-data deployment remains
+manually triggered and does not ingest data.
 
-With the Prefect server running and `PREFECT_API_URL` set, create the process pool and start its worker from the repository root:
-
-```powershell
-prefect work-pool create --type process srgan-local-process
-prefect worker start --pool srgan-local-process
-```
-
-Then apply the checked-in definitions with `prefect deploy --all` and inspect them in the Prefect UI. Do not enable the scheduled deployment until the team approves periodic validation. The new-data deployment remains manually triggered and does not ingest data.
-
-The validation task retries transient task failures twice with a 15 second delay. Evaluation has no automatic retry to avoid unexpectedly repeating an expensive evaluation. Prefect records flow/task states and logs when connected to the server. Deployment and schedule creation have not been runtime-verified in this environment because Prefect is not installed and Docker is unavailable.
+The validation task retries transient task failures twice with a 15 second delay.
+Evaluation has no automatic retry to avoid unexpectedly repeating an expensive
+evaluation. Prefect records flow/task states and logs when connected to the server.
+Deployment and worker configuration can be statically tested; runtime startup and
+schedule registration still require a host with Docker daemon access. The schedule
+remains paused until a human explicitly activates it.

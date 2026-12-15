@@ -13,10 +13,12 @@ def validate_ct_request(
     candidate_output: str | Path,
     trigger_source: str = "manual-review",
 ) -> Dict[str, Any]:
-    """Validate DVC data presence, config shape, and isolated output location.
+    """Validate request metadata and report whether local data/checkpoints exist.
 
     This function does not fetch/reproduce DVC data, write files, train, evaluate,
-    or mutate MLflow.
+    or mutate MLflow. A GitHub Actions checkout normally lacks DVC-managed data
+    and ignored checkpoints, so those are reported as runtime prerequisites rather
+    than treated as invalid request metadata.
     """
     base = Path(root).resolve()
     if trigger_source not in {"dvc-data-update", "reviewed-input-drift", "manual-review"}:
@@ -47,20 +49,16 @@ def validate_ct_request(
 
     dataset_dirs = [Path(settings["data"][key]) for key in ("raw_train_hr", "raw_valid_hr")]
     missing_data = [str(base / path) for path in dataset_dirs if not (base / path).is_dir()]
-    if missing_data:
-        raise FileNotFoundError("Required DVC dataset directories are unavailable: " + ", ".join(missing_data))
     image_suffixes = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff"}
     empty_data = [
         str(base / path)
         for path in dataset_dirs
-        if not any(image.is_file() and image.suffix.lower() in image_suffixes for image in (base / path).iterdir())
+        if (base / path).is_dir()
+        and not any(image.is_file() and image.suffix.lower() in image_suffixes for image in (base / path).iterdir())
     ]
-    if empty_data:
-        raise FileNotFoundError("Required DVC image directories are empty: " + ", ".join(empty_data))
 
-    for checkpoint in ("checkpoints/srresnet_best.pt", "checkpoints/srgan_generator_best.pt"):
-        if not (base / checkpoint).is_file():
-            raise FileNotFoundError(f"Existing initialization checkpoint is missing: {base / checkpoint}")
+    required_checkpoints = ("checkpoints/srresnet_best.pt", "checkpoints/srgan_generator_best.pt")
+    missing_checkpoints = [checkpoint for checkpoint in required_checkpoints if not (base / checkpoint).is_file()]
 
     output = Path(candidate_output)
     if not output.is_absolute():
@@ -82,6 +80,11 @@ def validate_ct_request(
 
     return {
         "status": "validated_for_review",
+        "dataset_status": "available" if not missing_data and not empty_data else "unavailable",
+        "missing_dataset_directories": missing_data,
+        "empty_dataset_directories": empty_data,
+        "missing_checkpoints": missing_checkpoints,
+        "training_prerequisites_met": not missing_data and not empty_data and not missing_checkpoints,
         "training_executed": False,
         "dvc_fetch_or_reproduction_executed": False,
         "mlflow_modified": False,

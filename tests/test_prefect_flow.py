@@ -70,6 +70,25 @@ def test_prefect_deployment_defines_paused_safe_schedule():
     assert request["entrypoint"].endswith(":srgan_new_data_request_flow")
 
 
+def test_compose_orchestration_starts_server_deployment_and_worker_safely():
+    compose = yaml.safe_load((prefect_flow.PROJECT_ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
+    services = compose["services"]
+    server = services["prefect-server"]
+    deploy = services["prefect-deploy"]
+    worker = services["prefect-worker"]
+
+    assert "orchestration" in server["profiles"]
+    assert "orchestration" in deploy["profiles"]
+    assert "orchestration" in worker["profiles"]
+    assert deploy["depends_on"]["prefect-server"]["condition"] == "service_healthy"
+    assert worker["depends_on"]["prefect-deploy"]["condition"] == "service_completed_successfully"
+    assert worker["environment"]["PREFECT_API_URL"] == "http://prefect-server:4200/api"
+    assert worker["command"][-1] == "process"
+    assert "prefect deploy --all" in deploy["command"]
+    assert "./:/workspace:ro" in deploy["volumes"]
+    assert "./:/workspace:ro" in worker["volumes"]
+
+
 def test_dvc_definition_declares_existing_pipeline_without_running_it():
     root = prefect_flow.PROJECT_ROOT
     dvc_config = yaml.safe_load((root / "dvc.yaml").read_text(encoding="utf-8"))

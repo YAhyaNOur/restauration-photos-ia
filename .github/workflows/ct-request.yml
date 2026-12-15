@@ -57,6 +57,6 @@ jobs:
     steps:
       - name: Record approval boundary
         run: |
-          echo "The request passed read-only validation and was reviewed."
+          echo "Request metadata passed read-only validation; inspect the reported data/checkpoint readiness before any future training request."
           echo "Actual training remains disabled until a safe isolated trainer is implemented."
           echo "No model training, DVC operation, MLflow write, or deployment ran in this workflow."
