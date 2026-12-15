@@ -1,0 +1,40 @@
+degrade:
+  scale: 4
+  blur: 2.0
+  noise: 15
+  jpeg: 30
+data:
+  raw_train_hr: data/raw/DIV2K_train_HR
+  raw_valid_hr: data/raw/DIV2K_valid_HR
+  processed_train_lr: data/processed/train_LR
+  processed_valid_lr: data/processed/valid_LR
+  splits_dir: splits
+  patch_size_lr: 64
+  patch_size_hr: 256
+model:
+  scale: 4
+  num_channels: 3
+  num_features: 64
+  num_blocks: 16
+train:
+  seed: 42
+  batch_size: 8
+  epochs: 20
+  lr: 0.0001
+  num_workers: 2
+  repeat: 4
+srgan:
+  generator_lr: 0.0001
+  discriminator_lr: 5.0e-05
+  batch_size: 8
+  epochs: 20
+  content_loss_weight: 0.006
+  adversarial_loss_weight: 0.001
+  pixel_loss_weight: 0.1
+  warmup_epochs: 5
+  select_metric: val_lpips
+  pretrained_generator: checkpoints/srresnet_best.pt
+  scheduler:
+    enabled: true
+    step_size: 10
+    gamma: 0.1

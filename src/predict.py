@@ -60,6 +60,11 @@ def main():
     parser.add_argument("--input", required=True, help="Chemin de l'image d'entrée basse résolution")
     parser.add_argument("--output", required=True, help="Chemin où sauvegarder l'image restaurée")
     parser.add_argument("--checkpoint", default="checkpoints/srresnet_best.pt", help="Chemin du fichier de poids .pt")
+    parser.add_argument(
+        "--use-production",
+        action="store_true",
+        help="Résout automatiquement le meilleur modèle en Production depuis le registre MLflow",
+    )
     parser.add_argument("--config", default="params.yaml", help="Chemin du fichier params.yaml")
     args = parser.parse_args()
 
@@ -67,7 +72,13 @@ def main():
     if not input_path.exists():
         raise FileNotFoundError(f"L'image d'entrée n'existe pas : {input_path}")
 
-    model, device = load_model(args.checkpoint, args.config)
+    checkpoint_path = args.checkpoint
+    if args.use_production:
+        from src.mlops.production_model import get_production_model_path
+
+        checkpoint_path = str(get_production_model_path())
+
+    model, device = load_model(checkpoint_path, args.config)
     lr_image = Image.open(input_path)
     print(f"Taille de l'image d'entrée (LR) : {lr_image.size}")
 

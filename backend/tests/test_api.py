@@ -188,7 +188,14 @@ def test_predict_success_and_error_cases():
         # Missing model checkpoint -> 503
         missing_dir = tmp_dir / "missing_case"
         missing_dir.mkdir()
-        missing_client, _ = _build_test_context(missing_dir, with_checkpoint=False, with_mlflow=False)
+        missing_client, missing_app = _build_test_context(missing_dir, with_checkpoint=False, with_mlflow=False)
+        # Do not let the mocked predictor stand in for model readiness in this case.
+        missing_app.state.predictor_fn = None
+
+        def _missing_model(device: str = "cpu"):
+            raise FileNotFoundError("Production model checkpoint is missing.")
+
+        missing_app.state.provider.load_model = _missing_model
         h_deg = missing_client.get("/health")
         assert h_deg.status_code == 503
         assert h_deg.json()["status"] == "degraded"
