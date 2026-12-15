@@ -1,4 +1,14 @@
 stages:
+  split:
+    cmd: python src/data/split.py
+    deps:
+      - data/raw/DIV2K_train_HR
+      - data/raw/DIV2K_valid_HR
+      - src/data/split.py
+    outs:
+      - splits:
+          cache: false
+
   degrade_train:
     cmd: python src/data/degrade.py --input data/raw/DIV2K_train_HR --output data/processed/train_LR --scale ${degrade.scale} --blur ${degrade.blur} --noise ${degrade.noise} --jpeg ${degrade.jpeg}
     deps:

@@ -1,0 +1,102 @@
+{
+  "note": "Monitoring verification executed without CPU model inference. Reference drift profile uses existing saved LR images in results/images/.",
+  "reference_profile_path": "results/metrics/reference_drift_profile.json",
+  "n_reference_images": 8,
+  "batch_drift_check": {
+    "batch_id": "saved_val_lr_patches_batch",
+    "batch_size": 6,
+    "severity": "OK",
+    "drift_detected": false,
+    "luminance_psi": 0.0091,
+    "max_channel_mean_shift": 0.0314
+  },
+  "single_patch_checks_note": "Single 64x64 crops vary strongly by scene content; batch drift is the primary distribution signal.",
+  "in_distribution_lr_checks": [
+    {
+      "sample_id": "val_0801_lr.png",
+      "severity": "DRIFT",
+      "drift_detected": true,
+      "luminance_psi": 0.5365,
+      "max_channel_mean_shift": 0.0513
+    },
+    {
+      "sample_id": "val_0820_lr.png",
+      "severity": "DRIFT",
+      "drift_detected": true,
+      "luminance_psi": 1.8738,
+      "max_channel_mean_shift": 0.222
+    },
+    {
+      "sample_id": "val_0840_lr.png",
+      "severity": "DRIFT",
+      "drift_detected": true,
+      "luminance_psi": 1.5557,
+      "max_channel_mean_shift": 0.1813
+    },
+    {
+      "sample_id": "val_0860_lr.png",
+      "severity": "WARNING",
+      "drift_detected": false,
+      "luminance_psi": 0.0967,
+      "max_channel_mean_shift": 0.0638
+    },
+    {
+      "sample_id": "val_0880_lr.png",
+      "severity": "DRIFT",
+      "drift_detected": true,
+      "luminance_psi": 0.6722,
+      "max_channel_mean_shift": 0.1472
+    },
+    {
+      "sample_id": "val_0900_lr.png",
+      "severity": "DRIFT",
+      "drift_detected": true,
+      "luminance_psi": 0.1121,
+      "max_channel_mean_shift": 0.1756
+    }
+  ],
+  "synthetic_drift_detector_validation": {
+    "sample_id": "synthetic_overexposed_check",
+    "severity": "DRIFT",
+    "drift_detected": true,
+    "reasons": [
+      "luminance_psi=15.5481 >= 0.25",
+      "max_channel_mean_shift=0.5738 >= 0.15",
+      "max_channel_std_shift=0.2177 >= 0.12",
+      "sharpness_rel_shift=1.0000 >= 0.5"
+    ]
+  },
+  "latency_monitor_summary_check": {
+    "count": 1,
+    "mean_ms": 142.5,
+    "p50_ms": 142.5,
+    "p95_ms": 142.5,
+    "min_ms": 142.5,
+    "max_ms": 142.5,
+    "mean_throughput_mpix_per_s": 0.4599017543859649,
+    "sla_breach_count": 0,
+    "sla_breach_rate": 0.0
+  },
+  "api_production_provider_health": {
+    "status": "ok",
+    "model_name": "SRGAN",
+    "registered_model": "SR_SuperResolution_Generator",
+    "stage": "Production",
+    "epoch": 18,
+    "checkpoint_path": "checkpoints/srgan_generator_best.pt",
+    "checkpoint_sha256": "134dd682b1350755f5e5f130800f7b6d1e27b00cb989f5aa2891af3db7cdf307",
+    "checksum_verified": true,
+    "resolved_via": "mlflow_registry",
+    "metrics": {
+      "val_psnr": 20.375101937495252,
+      "val_ssim": 0.5026888113755447,
+      "val_lpips": 0.45118958904192996,
+      "test_psnr": 22.97329880242239,
+      "test_ssim": 0.5395975785702467,
+      "test_lpips": 0.43316837787628176,
+      "test_fid": 194.16952514648438,
+      "test_n_patches": 400,
+      "test_crops_per_image": 4
+    }
+  }
+}

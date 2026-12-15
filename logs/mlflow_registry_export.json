@@ -1,0 +1,176 @@
+{
+  "tracking_uri": "sqlite:///mlflow.db",
+  "registered_model_name": "SR_SuperResolution_Generator",
+  "experiments": [
+    "SR_Comparison",
+    "SRGAN_SuperResolution"
+  ],
+  "training_backfill_run_id": "687b2b04d76843878330657a2a0edf53",
+  "versions": [
+    {
+      "version": 1,
+      "stage": "Staging",
+      "run_id": "f0044358be454808898b22a1f95d41d0",
+      "aliases": [],
+      "tags": {
+        "model_type": "srresnet",
+        "checkpoint_path": "checkpoints/srresnet_best.pt",
+        "checkpoint_sha256": "6efe0fab0a715779251c333d5d352c555a3d9d6febe0c599b3e8c09d35d34fdf",
+        "epoch": "10",
+        "test_psnr": "23.6237",
+        "test_lpips": "0.5829"
+      }
+    },
+    {
+      "version": 2,
+      "stage": "Production",
+      "run_id": "7aa20d2d894a45799d9fd206145369f6",
+      "aliases": [],
+      "tags": {
+        "model_type": "srgan",
+        "session_name": "srgan_x4_run2",
+        "checkpoint_path": "checkpoints/srgan_generator_best.pt",
+        "checkpoint_sha256": "134dd682b1350755f5e5f130800f7b6d1e27b00cb989f5aa2891af3db7cdf307",
+        "best_epoch": "18",
+        "test_psnr": "22.9733",
+        "test_ssim": "0.5396",
+        "test_lpips": "0.4332",
+        "test_fid": "194.17"
+      }
+    },
+    {
+      "version": 3,
+      "stage": "Staging",
+      "run_id": "b37bdfff495d41a696aee5b4dd69d9ef",
+      "aliases": [],
+      "tags": {
+        "model_type": "srresnet",
+        "checkpoint_path": "checkpoints/srresnet_best.pt",
+        "checkpoint_sha256": "6efe0fab0a715779251c333d5d352c555a3d9d6febe0c599b3e8c09d35d34fdf",
+        "epoch": "10",
+        "test_psnr": "23.6237",
+        "test_lpips": "0.5829"
+      }
+    },
+    {
+      "version": 4,
+      "stage": "Production",
+      "run_id": "eb9bb4fec73c4217bdd1ebd6a2320551",
+      "aliases": [],
+      "tags": {
+        "model_type": "srgan",
+        "session_name": "srgan_x4_run2",
+        "checkpoint_path": "checkpoints/srgan_generator_best.pt",
+        "checkpoint_sha256": "134dd682b1350755f5e5f130800f7b6d1e27b00cb989f5aa2891af3db7cdf307",
+        "best_epoch": "18",
+        "test_psnr": "22.9733",
+        "test_ssim": "0.5396",
+        "test_lpips": "0.4332",
+        "test_fid": "194.17"
+      }
+    },
+    {
+      "version": 5,
+      "stage": "Staging",
+      "run_id": "49faf3dba6b54d2dbe614eaa3eae5d28",
+      "aliases": [],
+      "tags": {
+        "model_type": "srresnet",
+        "checkpoint_path": "checkpoints/srresnet_best.pt",
+        "checkpoint_sha256": "6efe0fab0a715779251c333d5d352c555a3d9d6febe0c599b3e8c09d35d34fdf",
+        "epoch": "10",
+        "test_psnr": "23.6237",
+        "test_lpips": "0.5829"
+      }
+    },
+    {
+      "version": 6,
+      "stage": "Production",
+      "run_id": "7e68e62f87d64e778e4d87cd17e48284",
+      "aliases": [],
+      "tags": {
+        "model_type": "srgan",
+        "session_name": "srgan_x4_run2",
+        "checkpoint_path": "checkpoints/srgan_generator_best.pt",
+        "checkpoint_sha256": "134dd682b1350755f5e5f130800f7b6d1e27b00cb989f5aa2891af3db7cdf307",
+        "best_epoch": "18",
+        "test_psnr": "22.9733",
+        "test_ssim": "0.5396",
+        "test_lpips": "0.4332",
+        "test_fid": "194.17"
+      }
+    }
+  ],
+  "resolved_staging": {
+    "model_name": "SR_SuperResolution_Generator",
+    "version": "5",
+    "stage": "Staging",
+    "alias": "staging",
+    "run_id": "49faf3dba6b54d2dbe614eaa3eae5d28",
+    "source": "runs:/49faf3dba6b54d2dbe614eaa3eae5d28/models",
+    "tags": {
+      "model_type": "srresnet",
+      "checkpoint_path": "checkpoints/srresnet_best.pt",
+      "checkpoint_sha256": "6efe0fab0a715779251c333d5d352c555a3d9d6febe0c599b3e8c09d35d34fdf",
+      "epoch": "10",
+      "test_psnr": "23.6237",
+      "test_lpips": "0.5829"
+    }
+  },
+  "resolved_production": {
+    "model_name": "SR_SuperResolution_Generator",
+    "version": "6",
+    "stage": "Production",
+    "alias": "production",
+    "run_id": "7e68e62f87d64e778e4d87cd17e48284",
+    "source": "runs:/7e68e62f87d64e778e4d87cd17e48284/models",
+    "tags": {
+      "model_type": "srgan",
+      "session_name": "srgan_x4_run2",
+      "checkpoint_path": "checkpoints/srgan_generator_best.pt",
+      "checkpoint_sha256": "134dd682b1350755f5e5f130800f7b6d1e27b00cb989f5aa2891af3db7cdf307",
+      "best_epoch": "18",
+      "test_psnr": "22.9733",
+      "test_ssim": "0.5396",
+      "test_lpips": "0.4332",
+      "test_fid": "194.17"
+    }
+  },
+  "v1_registration": {
+    "model_name": "SR_SuperResolution_Generator",
+    "version": "5",
+    "stage": "Staging",
+    "alias": "staging",
+    "run_id": "49faf3dba6b54d2dbe614eaa3eae5d28",
+    "source": "runs:/49faf3dba6b54d2dbe614eaa3eae5d28/models",
+    "tags": {
+      "model_type": "srresnet",
+      "checkpoint_path": "checkpoints/srresnet_best.pt",
+      "checkpoint_sha256": "6efe0fab0a715779251c333d5d352c555a3d9d6febe0c599b3e8c09d35d34fdf",
+      "epoch": "10",
+      "test_psnr": "23.6237",
+      "test_lpips": "0.5829"
+    },
+    "updated_utc": "2026-12-06T11:21:56.710029+00:00"
+  },
+  "v2_registration": {
+    "model_name": "SR_SuperResolution_Generator",
+    "version": "6",
+    "stage": "Production",
+    "alias": "production",
+    "run_id": "7e68e62f87d64e778e4d87cd17e48284",
+    "source": "runs:/7e68e62f87d64e778e4d87cd17e48284/models",
+    "tags": {
+      "model_type": "srgan",
+      "session_name": "srgan_x4_run2",
+      "checkpoint_path": "checkpoints/srgan_generator_best.pt",
+      "checkpoint_sha256": "134dd682b1350755f5e5f130800f7b6d1e27b00cb989f5aa2891af3db7cdf307",
+      "best_epoch": "18",
+      "test_psnr": "22.9733",
+      "test_ssim": "0.5396",
+      "test_lpips": "0.4332",
+      "test_fid": "194.17"
+    },
+    "updated_utc": "2026-12-06T11:21:57.519097+00:00"
+  }
+}

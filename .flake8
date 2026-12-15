@@ -4,6 +4,9 @@ extend-ignore = E203
 per-file-ignores =
     src/models/evaluate.py:E402
     src/models/evaluate_srgan.py:E402
+    src/models/log_baseline_to_mlflow.py:E402
+    src/models/log_srgan_to_mlflow.py:E402
     src/models/train.py:E402
     src/models/train_srgan.py:E402
     src/predict.py:E402
+    scripts/register_existing_run_to_mlflow.py:E402

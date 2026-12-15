@@ -1,0 +1,258 @@
+{
+  "checkpoints/srgan_generator_best.pt": {
+    "size_bytes": 6287608,
+    "sha256": "134dd682b1350755f5e5f130800f7b6d1e27b00cb989f5aa2891af3db7cdf307"
+  },
+  "checkpoints/srgan_last.pt": {
+    "size_bytes": 81390061,
+    "sha256": "9a2250f4aeb98c702b0db561570a0c55a5e2043c5d689bad4097293b575e16b1"
+  },
+  "checkpoints/srresnet_best.pt": {
+    "size_bytes": 18772879,
+    "sha256": "6efe0fab0a715779251c333d5d352c555a3d9d6febe0c599b3e8c09d35d34fdf"
+  },
+  "notebooks/Person2_SRGAN_Training_Colab_noDVC_v3_BACKUP_before_run2.ipynb": {
+    "size_bytes": 61066,
+    "sha256": "26e33247072495d4961b5d84c72485be5396fef4684403cac7da156e4e394eff"
+  },
+  "notebooks/Person2_SRGAN_Training_Colab_noDVC_v4_run2.ipynb": {
+    "size_bytes": 68008,
+    "sha256": "1bc3e20af913db88f9c0d974b04e694ca7378a3f83d214c9d33009676cbca7fe"
+  },
+  "notebooks/srgan_x4_run2.ipynb": {
+    "size_bytes": 71310,
+    "sha256": "d70b3a852ea4e94d5cdbc510cbf88297978f746d8ddbb32e6e951da8dce383ed"
+  },
+  "configs/environment.txt": {
+    "size_bytes": 427,
+    "sha256": "a7a3c67d20c380ca313bd92de7e1f40da4ebc20f6b82166b95157bb5f848015c"
+  },
+  "configs/params_repo_snapshot.yaml": {
+    "size_bytes": 947,
+    "sha256": "a5634213eda98cf528289a258add08aaf4c238896d7b979b29aff2db8d6d6ab6"
+  },
+  "configs/params_srgan_section.yaml": {
+    "size_bytes": 842,
+    "sha256": "67170976a9df54d41bd3b1d07ff990add206646a280ef2ceb33cd67c8039ddd2"
+  },
+  "configs/params_upstream_commit_d192e134.yaml": {
+    "size_bytes": 992,
+    "sha256": "792df34284efa7d6dc3046aefa05361c68d5ac11cfd731f2edbcd2867cf9cb34"
+  },
+  "configs/pip_freeze.txt": {
+    "size_bytes": 14520,
+    "sha256": "37d177d0853d08dcbcd8e175a39f44458a500b41dae146189df61601d0c41359"
+  },
+  "configs/run_info.json": {
+    "size_bytes": 314,
+    "sha256": "e88b61feb28d4f3c27d8241f932751935524f3b743bb9ed63e42ef4255748bce"
+  },
+  "configs/srgan_config.yaml": {
+    "size_bytes": 793,
+    "sha256": "ef07f7c92c74a2420096c15c91b5ed17cf6215cde8ed985ac2a7b4d8351dbae9"
+  },
+  "results/images/comparisons/val_0801_comparison.png": {
+    "size_bytes": 726546,
+    "sha256": "e05edd54a68ffb67e7d8d51463c39ebe2a5c1bc9d8bab3d121a256fe51b337a5"
+  },
+  "results/images/comparisons/val_0820_comparison.png": {
+    "size_bytes": 687088,
+    "sha256": "1d55ff8dd6e70c63e48eeed00d8323399f4789f26e4adc2a9b32e91f1c08f2ca"
+  },
+  "results/images/comparisons/val_0840_comparison.png": {
+    "size_bytes": 791854,
+    "sha256": "890469475fda46acf9f7b3dbc08549c7d68eb8ca4e72328a639925971c78bdea"
+  },
+  "results/images/comparisons/val_0860_comparison.png": {
+    "size_bytes": 1122142,
+    "sha256": "473a000dc13ba0b4bd610c233957d9dfcf2479466fc37bbb7fbb01c234519993"
+  },
+  "results/images/comparisons/val_0880_comparison.png": {
+    "size_bytes": 781623,
+    "sha256": "b356637008a5bb4ea79807c2236d58bb8a9468a6df3e92ba3039b6593cfb232e"
+  },
+  "results/images/comparisons/val_0900_comparison.png": {
+    "size_bytes": 806783,
+    "sha256": "946e56be00c81dbdde278320949dabf9b5f4ed467f7d530303d8f782e43ce569"
+  },
+  "results/images/full_images/val_0801_LR.png": {
+    "size_bytes": 274336,
+    "sha256": "e1ace317da8afee52d2b8c9fc26fa623dda435e7658774e51796b9a3d8e986e1"
+  },
+  "results/images/full_images/val_0801_SRGAN.png": {
+    "size_bytes": 5322568,
+    "sha256": "929c5efe0b55f9a08a519094dd4fca00211abdc34bcdb6070cff5fbf83f3c6aa"
+  },
+  "results/images/full_images/val_0802_LR.png": {
+    "size_bytes": 316718,
+    "sha256": "8edbfecb376673fd02fbc5b677a072824c7f09e8949ac70a1982f42acb5d148f"
+  },
+  "results/images/full_images/val_0802_SRGAN.png": {
+    "size_bytes": 3761430,
+    "sha256": "b9028dc09c4fdd7dc83bf104f82100a9e5a3b3952d08caaa4a6b7352faea7b73"
+  },
+  "results/images/hr/val_0801_hr.png": {
+    "size_bytes": 102632,
+    "sha256": "2cb975bdfdf932e83eaf22201627cb94917ff9bef31cf10aabfef56565d9b7a1"
+  },
+  "results/images/hr/val_0820_hr.png": {
+    "size_bytes": 95905,
+    "sha256": "fd03a7d4f93557185a2646213eabdd8c65983131e0c4366531e4880ad3fc9a23"
+  },
+  "results/images/hr/val_0840_hr.png": {
+    "size_bytes": 115245,
+    "sha256": "72c329b7232ef03898a00bdd7de90ae00215a401ccd22330f30e5d2db7d64aaf"
+  },
+  "results/images/hr/val_0860_hr.png": {
+    "size_bytes": 147554,
+    "sha256": "8baa1874b32b44c9a9379c07824dd4f5e365af521d7ccd96a514bab928aad13e"
+  },
+  "results/images/hr/val_0880_hr.png": {
+    "size_bytes": 119662,
+    "sha256": "02eed451363d5c6832a36d8b80211cf97037fdb3b96de175dea16216eab21a4f"
+  },
+  "results/images/hr/val_0900_hr.png": {
+    "size_bytes": 118573,
+    "sha256": "b37d23719a25175b68014ca2bc3018383ae20f8e0e72cad41ecdd6dddcc987ee"
+  },
+  "results/images/lr/val_0801_lr.png": {
+    "size_bytes": 7345,
+    "sha256": "41f6cbc187db4ff51ff3a5d5b1579d0362aa2c08b23ab092fcc3a044fceeebcc"
+  },
+  "results/images/lr/val_0820_lr.png": {
+    "size_bytes": 6844,
+    "sha256": "0225fa5ea716484b072aecb9289b7319b7846df5d7f53ef2986334ff834b4978"
+  },
+  "results/images/lr/val_0840_lr.png": {
+    "size_bytes": 6879,
+    "sha256": "8540ee83c9fc879c5eeba20cfc82f54d9c50a76971b83523340aac0ec18040d4"
+  },
+  "results/images/lr/val_0860_lr.png": {
+    "size_bytes": 9968,
+    "sha256": "41668c3a1e28d4aca200753e05e7fc555cb2dc74a5d0581f1c90f136e0211c6d"
+  },
+  "results/images/lr/val_0880_lr.png": {
+    "size_bytes": 6731,
+    "sha256": "6cd11e0f0b829721f2b3c71646f6cfffe98f2d1c615e60c2681cb1d58c387c3b"
+  },
+  "results/images/lr/val_0900_lr.png": {
+    "size_bytes": 7751,
+    "sha256": "ec7722af20e86abfd5e3214ef734960a59f078b13b539c23d7ad271b906864c2"
+  },
+  "results/images/srgan/val_0801_srgan.png": {
+    "size_bytes": 100866,
+    "sha256": "47a3e1b7cb7826a3ffe8ba7b17a7448726df165150b2873ccf14eee9d3dfde24"
+  },
+  "results/images/srgan/val_0820_srgan.png": {
+    "size_bytes": 97110,
+    "sha256": "88aea57c97d0ffe42a688115754901d2dd9bdf4b47c752a1d53da921ee7e0a7c"
+  },
+  "results/images/srgan/val_0840_srgan.png": {
+    "size_bytes": 115741,
+    "sha256": "f5d49d74c20c3e6bcfb45dfd13d88b85ac8810f4b6271aedd78b152141b97a69"
+  },
+  "results/images/srgan/val_0860_srgan.png": {
+    "size_bytes": 150766,
+    "sha256": "fae4c438b7bc362d341a24e17c82fa70694dc9340a4b9426d1f880368f0618db"
+  },
+  "results/images/srgan/val_0880_srgan.png": {
+    "size_bytes": 109029,
+    "sha256": "1b57560e5754b3f02f923512b1730de8b9456473c6c5b3466d8e9c4f6d3288e7"
+  },
+  "results/images/srgan/val_0900_srgan.png": {
+    "size_bytes": 100430,
+    "sha256": "e95cdc8ee767961dd595525a7c4615b2f4c77abf32af0b05253bc21ffd7aae14"
+  },
+  "results/images/test_examples/example_00.png": {
+    "size_bytes": 463529,
+    "sha256": "bda00f82503d935e65672335dd95380f07921aebbe1e95f00cf59365d04063d7"
+  },
+  "results/images/test_examples/example_01.png": {
+    "size_bytes": 423792,
+    "sha256": "c0c32c2fc495452df3fda476aa7930b7897786918ebe8ca2bf47a49854199fc5"
+  },
+  "results/images/test_examples/example_02.png": {
+    "size_bytes": 481058,
+    "sha256": "bd7851b50e5ef2fea8796106c621621c5b1236d4f5f680017dd108edbbc3327c"
+  },
+  "results/images/test_examples/example_03.png": {
+    "size_bytes": 419070,
+    "sha256": "fdea44631c268d1e75834e3c8ad92582d4dde1a4270c8c65ee25aa82d1652a15"
+  },
+  "results/images/test_examples/example_04.png": {
+    "size_bytes": 357649,
+    "sha256": "348d1fbba0b6cdab4e6f29343b95c53facb73845475cdebd12b70fb150b53ded"
+  },
+  "results/images/test_examples/example_05.png": {
+    "size_bytes": 329739,
+    "sha256": "c3f16e486dd21b53edc21853fe4aafea82355d2689b620fc551f2829b50048d6"
+  },
+  "results/images/training_samples/srgan_epoch_005.png": {
+    "size_bytes": 275197,
+    "sha256": "4aac2aeacc689e400daba8cbd20478a1b375d09cd5de84188985b461d8746404"
+  },
+  "results/images/training_samples/srgan_epoch_010.png": {
+    "size_bytes": 281809,
+    "sha256": "753cd6f66d4e76c87c676bb21e26942cd244ff5c212755b6c5970a6beeb7a394"
+  },
+  "results/images/training_samples/srgan_epoch_015.png": {
+    "size_bytes": 271190,
+    "sha256": "8f9cef994741f667e7e2e877a0d8003d2c9897d16f38bc0881da010315897718"
+  },
+  "results/images/training_samples/srgan_epoch_020.png": {
+    "size_bytes": 270193,
+    "sha256": "e505b576b6ff025be1ff3a4fa89ac1f617ce7fe4f1ea574cff0419a0587a436d"
+  },
+  "results/metrics/comparison_report.json": {
+    "size_bytes": 1272,
+    "sha256": "af858f9ad25cc67a59dc9d19121cc4abf67f017333b30ef9379c78cb6fbb8709"
+  },
+  "results/metrics/final_test_metrics.csv": {
+    "size_bytes": 372,
+    "sha256": "6a209395785bf6014c23afa85348baab8835a52f31600a72e9363067e2bd42d8"
+  },
+  "results/metrics/srgan_test_metrics.json": {
+    "size_bytes": 276,
+    "sha256": "74ae33d3c2de4ee707c98eb6de8a57d428da0d532a6990af2e21528ca0fd2a05"
+  },
+  "results/metrics/srresnet_test_metrics_full.json": {
+    "size_bytes": 278,
+    "sha256": "9d3c4d9394423c51901a169928ad0dc3518609732ed41a34f300eb3cf7a83757"
+  },
+  "results/metrics/test_metrics_person1_legacy.json": {
+    "size_bytes": 193,
+    "sha256": "9d36a30e283b9ab469e10d8b71e060c9ec0ad651f09695878086cc4a01039554"
+  },
+  "results/metrics/training_history.csv": {
+    "size_bytes": 4740,
+    "sha256": "c1cc15f17831dcecdc503148a05233ae29943aaf2b1561d9c77dd3b4012dbfc2"
+  },
+  "results/metrics/validation_metrics.csv": {
+    "size_bytes": 1245,
+    "sha256": "05bda1dc2d6b33906abe29461396a4eebe06a2a7b29ed11b835eb603e3b13673"
+  },
+  "results/plots/discriminator_balance.png": {
+    "size_bytes": 59257,
+    "sha256": "acaf1aa7cd87e9bdb68fc80b70597f738a88699bb2423d8ce47246266c18633a"
+  },
+  "results/plots/discriminator_loss.png": {
+    "size_bytes": 58341,
+    "sha256": "3913f2cd38332b6b0bb602d36347ad6d7cdfc35cfcb9e450b27a0a4671569a9e"
+  },
+  "results/plots/generator_loss.png": {
+    "size_bytes": 69036,
+    "sha256": "5f9b2e812b97f45d93c6009fc0dfacf43e680cdc6e88892da298970fc9dd990a"
+  },
+  "results/plots/psnr_ssim.png": {
+    "size_bytes": 98720,
+    "sha256": "64f92877233549e4f9a01c1d38235a863c33a3d5e67be8766b17074b9830bc7f"
+  },
+  "results/plots/val_lpips.png": {
+    "size_bytes": 57585,
+    "sha256": "1f4035f742d4303277dfc9afef89c0e893fe66fde34910d65ed20907efe8f4dd"
+  },
+  "results/README_results.txt": {
+    "size_bytes": 1508,
+    "sha256": "4b8dcf00ab40efdc5559c07ce311e3475021960c17fcba3f24a50e4a5f71a770"
+  }
+}

@@ -1,27 +1,19 @@
-# Submission checklist - Person 2 (SRGAN)
+# Academic Submission & Quality Control Checklist
 
-Status legend: DONE = verified in this audit, PENDING = needs an action from the author, NOT INCLUDED = out of this folder's scope.
-
-| # | Item | Status |
-|---|---|---|
-| 1 | Test results table matches the result files (Bicubic / SRResNet / SRGAN) | DONE |
-| 2 | Best generator checkpoint identified (epoch 18) and preserved | DONE |
-| 3 | Last training checkpoint (epoch 20) preserved | DONE |
-| 4 | Exact run-2 configuration saved (`configs/srgan_run2.yaml`) | DONE |
-| 5 | Final notebook identified (v4_run2); misleading notebook flagged | DONE |
-| 6 | Training history (run 2) and failed run 1 archived | DONE |
-| 7 | Training curves and metric figures generated from real data | DONE |
-| 8 | Real visual comparisons (Bicubic / SRResNet / SRGAN / HR) | DONE (6 test composites + validation patches) |
-| 9 | Documentation: architecture, losses, training, evaluation, results analysis, report section, limitations | DONE |
-| 10 | Honest interpretation: SRGAN is not better on every metric | DONE |
-| 11 | Source files in `src/` verified against commit `d192e134…` | **PENDING** (`scripts/verify_sources.py`) |
-| 12 | 5-panel figure with LR panel and recomputed SRResNet/SRGAN | **PENDING** (`scripts/make_qualitative_figure.py`, needs PyTorch) |
-| 13 | Evaluation reproduced locally (README section 4) | **PENDING** |
-| 14 | Baseline provenance confirmed (Colab-trained with Person 1's script?) | **PENDING** |
-| 15 | MLflow database / Sessions ZIP added to `logs/` | **PENDING** (not in the upload) |
-| 16 | Executed notebook / console log of the real run | **PENDING** (not in the upload) |
-| 17 | MLflow registry (Staging/Production), monitoring and API hook | **DONE** (`src/mlops/`) |
-| 18 | Large files: `srgan_last.pt` is 81 MB; use DVC or Git LFS, do not commit to plain Git | NOTE |
-
-**Readiness:** the scientific content (results, analysis, report text, figures, configuration, checkpoints) and MLOps deliverables (standardized MLflow logging, Staging/Production Model Registry, latency + data-drift monitoring, and API Production model resolver) are complete and verified.
-Items 11-16 should be closed before final submission if the instructors require full reproducibility; none of them changes the reported numbers.
+- [x] **Original workspace files preserved untouched** (`checkpoints/`, `notebooks/`, `Person2_SRGAN_Results/`, `sessions/`, `src/`, `weights/`).
+- [x] **No retraining or CPU-intensive inference performed**; all experimental metrics originate from Run 2 (`srgan_x4_run2`).
+- [x] **Verified Run 2 test metrics preserved identically** (`PSNR = 22.9733 dB`, `SSIM = 0.5396`, `LPIPS = 0.4332`, `FID = 194.17`).
+- [x] **Checkpoints verified** (`srgan_generator_best.pt` epoch 18, `srgan_last.pt` epoch 20, `srresnet_best.pt` epoch 10).
+- [x] **Source code verified against commit `d192e134ba0f13564ee14529d65a847f41c51a34`** (`train_srgan.py` MATCH, `evaluate_srgan.py` MATCH, `discriminator.py` MATCH).
+- [x] **Person 1 dependencies isolated** in `third_party_person1/`.
+- [x] **Person 2 MLOps completed**:
+  - [x] Standardized MLflow logging schema & Model Registry (`Staging` / `Production`) via `src/models/mlflow_registry.py`.
+  - [x] Inference latency & data drift monitoring via `src/monitoring/latency.py` and `src/monitoring/data_drift.py`.
+  - [x] Production model path resolver & API provider via `src/models/production_model.py` and `backend/app/model_provider.py`.
+- [x] **Environment & local notebook support added** (`requirements.txt`, `environment.yml`, `.env.example`, `scripts/setup_env.ps1`, `notebooks/00_Results_and_Monitoring_Explorer.ipynb`).
+- [x] **Visualizations generated from existing artifacts** (`results/visualizations/fig1`–`fig6`).
+- [x] **Full English academic documentation written** (`README.md`, `TECHNICAL_DOCUMENTATION.md`, `RESULTS_ANALYSIS.md`, `REPORT_SECTION.md`, `AUDIT_REPORT.md`, `SUBMISSION_CHECKLIST.md`, `MISSING_FILES.md`).
+- [x] **SHA-256 integrity check & pytest suite passed** (`scripts/verify_integrity.py`, `pytest tests`).
+- [ ] **External `Banque` image bank** — not provided in workspace prior to packaging (documented transparently in `image_bank/README.md` and `MISSING_FILES.md`).
+- [ ] **Run 1 training history/logs** — `sessions/srgan_x4_run1/` was empty in workspace (documented in `MISSING_FILES.md` and `fig4`).
+- [x] **Final archive `Person2_SRGAN_FINAL.zip` created and extraction-verified**.

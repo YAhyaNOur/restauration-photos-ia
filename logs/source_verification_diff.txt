@@ -1,0 +1,6 @@
+SOURCE CODE VERIFICATION AGAINST GITHUB COMMIT d192e134ba0f13564ee14529d65a847f41c51a34
+Repository: https://github.com/YAhyaNOur/restauration-photos-ia
+================================================================================
+train_srgan.py         | MATCH     | bytes=21753 | sha256=a3c185361e51baa028296d354a9f182b07e6d002ac390e6ec78e8d09ae5b4d3a
+evaluate_srgan.py      | MATCH     | bytes=13434 | sha256=e89684774790ee888ef45d515c8f268a90c58b0d3d26dfea99c2d03ef94e81fc
+discriminator.py       | MATCH     | bytes=2366 | sha256=be5257de58d01b6b03b0d3bc8038a4dffb137e918947aaec2bfd96d743e8324a
