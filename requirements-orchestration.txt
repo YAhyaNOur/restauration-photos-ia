@@ -1,0 +1,3 @@
+# Optional Prefect runtime for the SRGAN validation/evaluation flow.
+# Keep this out of the API and training requirements by default.
+prefect>=3.9.8,<4

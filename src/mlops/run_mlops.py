@@ -23,7 +23,10 @@ def run_all(
     if fresh and tracking_uri is None:
         db_file = base / "mlflow.db"
         if db_file.exists():
-            db_file.unlink()
+            raise FileExistsError(
+                f"Refusing to delete existing MLflow database at {db_file}. "
+                "Existing experiments and artifacts are protected."
+            )
 
     registry_report = setup_and_promote_registry(
         tracking_uri=tracking_uri,

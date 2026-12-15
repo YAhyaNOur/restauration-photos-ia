@@ -30,6 +30,11 @@ def main() -> None:
     parser.add_argument("--checkpoint", default="checkpoints/srresnet_best.pt")
     parser.add_argument("--tracking-uri", default=None)
     parser.add_argument("--stage", default="Staging", choices=["None", "Staging", "Production", "Archived"])
+    parser.add_argument(
+        "--approve-production",
+        action="store_true",
+        help="Authorize Production transition only when an incumbent exists and the shared gate passes.",
+    )
     args = parser.parse_args()
 
     cfg = yaml.safe_load(Path(args.config).read_text(encoding="utf-8"))
@@ -98,6 +103,7 @@ def main() -> None:
         },
         tracking_uri=args.tracking_uri,
         archive_existing_versions=False,
+        approve_production=args.approve_production,
     )
     print(f"SRResNet logged (run_id={run_id}) and registered as v{reg['version']} ({reg['stage']})")
 

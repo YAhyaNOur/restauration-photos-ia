@@ -5,7 +5,7 @@ import csv
 import json
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 import mlflow
 import torch
@@ -30,8 +30,8 @@ from src.mlops.paths import (
     get_srgan_checkpoint_path,
     import_srresnet,
 )
+from src.models.mlflow_registry import REGISTERED_MODEL_NAME, evaluate_promotion_gate, resolve_registry_model
 
-REGISTERED_MODEL_NAME = "SuperResolution_X4"
 STAGE_NONE = "None"
 STAGE_STAGING = "Staging"
 STAGE_PRODUCTION = "Production"
@@ -279,52 +279,6 @@ def log_standardized_runs(
     return run_ids
 
 
-def evaluate_promotion_gate(
-    staging_metrics: Dict[str, float],
-    production_metrics: Optional[Dict[str, float]],
-    max_psnr_drop: float = 1.5,
-) -> Tuple[bool, List[str], Dict[str, Optional[float]]]:
-    """Decide whether a Staging model should be promoted to Production."""
-    if not production_metrics:
-        return True, ["No existing Production model: Staging promoted directly."], {}
-
-    st_lpips = staging_metrics.get("test_lpips")
-    pr_lpips = production_metrics.get("test_lpips")
-    st_fid = staging_metrics.get("test_fid")
-    pr_fid = production_metrics.get("test_fid")
-    st_psnr = staging_metrics.get("test_psnr")
-    pr_psnr = production_metrics.get("test_psnr")
-
-    deltas = {
-        "psnr_delta": (st_psnr - pr_psnr) if (st_psnr is not None and pr_psnr is not None) else None,
-        "lpips_delta": (st_lpips - pr_lpips) if (st_lpips is not None and pr_lpips is not None) else None,
-        "fid_delta": (st_fid - pr_fid) if (st_fid is not None and pr_fid is not None) else None,
-    }
-
-    reasons: List[str] = []
-    lpips_ok = st_lpips is not None and pr_lpips is not None and st_lpips < pr_lpips
-    fid_ok = st_fid is not None and pr_fid is not None and st_fid < pr_fid
-    psnr_ok = deltas["psnr_delta"] is not None and deltas["psnr_delta"] >= -max_psnr_drop
-
-    if lpips_ok:
-        reasons.append(f"LPIPS improved: {pr_lpips:.4f} -> {st_lpips:.4f} (delta={deltas['lpips_delta']:+.4f})")
-    else:
-        reasons.append(f"LPIPS did not improve: prod={pr_lpips}, staging={st_lpips}")
-
-    if fid_ok:
-        reasons.append(f"FID improved: {pr_fid:.2f} -> {st_fid:.2f} (delta={deltas['fid_delta']:+.2f})")
-    else:
-        reasons.append(f"FID did not improve: prod={pr_fid}, staging={st_fid}")
-
-    if psnr_ok:
-        reasons.append(f"PSNR drop within guard ({deltas['psnr_delta']:+.2f} dB >= -{max_psnr_drop:.2f} dB)")
-    else:
-        reasons.append(f"PSNR drop exceeds guard ({deltas['psnr_delta']} dB < -{max_psnr_drop:.2f} dB)")
-
-    approved = bool(lpips_ok and fid_ok and psnr_ok)
-    return approved, reasons, deltas
-
-
 def _write_production_pointer(
     root: Path,
     model_name: str,
@@ -368,23 +322,30 @@ def setup_and_promote_registry(
     experiment_name: str = STANDARD_EXPERIMENT,
     max_psnr_drop: float = 1.5,
     root: Optional[Path] = None,
+    approve_production: bool = False,
 ) -> Dict[str, Any]:
-    """Full idempotent registry setup: log runs, register v1 (Staging->Production), v2 (Staging->Production)."""
+    """Log and register comparison runs; update Production only with explicit approval.
+
+    Existing Production aliases/stages and the local production pointer are left
+    untouched unless ``approve_production`` is true and the promotion gate passes.
+    """
     base = root or ROOT_DIR
     uri = get_tracking_uri(tracking_uri=tracking_uri, root=base)
     client = configure_mlflow(tracking_uri=uri, root=base)
+    incumbent = resolve_registry_model(model_name=model_name, stage_or_alias=STAGE_PRODUCTION, tracking_uri=uri)
+    incumbent_run = client.get_run(incumbent["run_id"]) if incumbent else None
+    incumbent_metrics = incumbent_run.data.metrics if incumbent_run else None
 
     run_ids = log_standardized_runs(tracking_uri=uri, experiment_name=experiment_name, root=base)
 
     baseline_ckpt = get_baseline_checkpoint_path(root=base).relative_to(base).as_posix()
     srgan_ckpt = get_srgan_checkpoint_path(root=base).relative_to(base).as_posix()
 
-    # Register v1: SRResNet baseline -> Staging -> Production
+    # Register v1: SRResNet baseline -> Staging. Never bootstrap Production here.
     mv_v1 = mlflow.register_model(model_uri=f"runs:/{run_ids['srresnet']}/model", name=model_name)
     client.set_model_version_tag(model_name, mv_v1.version, "model_family", "srresnet")
     client.set_model_version_tag(model_name, mv_v1.version, "checkpoint_path", baseline_ckpt)
     _transition_stage_safe(client, model_name, mv_v1.version, STAGE_STAGING, archive_existing=False)
-    _transition_stage_safe(client, model_name, mv_v1.version, STAGE_PRODUCTION, archive_existing=True)
     _set_alias_safe(client, model_name, "baseline", mv_v1.version)
 
     # Register v2: SRGAN run 2 -> Staging
@@ -394,34 +355,38 @@ def setup_and_promote_registry(
     _transition_stage_safe(client, model_name, mv_v2.version, STAGE_STAGING, archive_existing=False)
     _set_alias_safe(client, model_name, "staging", mv_v2.version)
 
-    # Evaluate promotion gate: Staging (SRGAN) vs Production (SRResNet)
-    v1_run = client.get_run(run_ids["srresnet"])
+    # Evaluate Staging against the actual pre-existing Production Champion.
     v2_run = client.get_run(run_ids["srgan"])
     approved, reasons, deltas = evaluate_promotion_gate(
         staging_metrics=v2_run.data.metrics,
-        production_metrics=v1_run.data.metrics,
+        production_metrics=incumbent_metrics,
         max_psnr_drop=max_psnr_drop,
     )
 
-    if approved:
+    if approved and approve_production:
         _transition_stage_safe(client, model_name, mv_v2.version, STAGE_PRODUCTION, archive_existing=True)
         _set_alias_safe(client, model_name, "production", mv_v2.version)
         prod_version, prod_run, prod_ckpt, prod_family = mv_v2.version, v2_run, srgan_ckpt, "srgan"
     else:
-        _set_alias_safe(client, model_name, "production", mv_v1.version)
-        prod_version, prod_run, prod_ckpt, prod_family = mv_v1.version, v1_run, baseline_ckpt, "srresnet"
+        prod_version = incumbent["version"] if incumbent else None
 
-    pointer_path = _write_production_pointer(
-        root=base,
-        model_name=model_name,
-        version=str(prod_version),
-        stage=STAGE_PRODUCTION,
-        run_id=prod_run.info.run_id,
-        checkpoint_path=prod_ckpt,
-        metrics=prod_run.data.metrics,
-        tracking_uri=tracking_uri or "sqlite:///mlflow.db",
-        model_family=prod_family,
-    )
+    production_updated = approved and approve_production
+    if production_updated:
+        pointer_path = _write_production_pointer(
+            root=base,
+            model_name=model_name,
+            version=str(prod_version),
+            stage=STAGE_PRODUCTION,
+            run_id=prod_run.info.run_id,
+            checkpoint_path=prod_ckpt,
+            metrics=prod_run.data.metrics,
+            tracking_uri=uri,
+            model_family=prod_family,
+        )
+        pointer_relative_path = pointer_path.relative_to(base).as_posix()
+    else:
+        pointer_path = base / "configs" / "production_model.json"
+        pointer_relative_path = pointer_path.relative_to(base).as_posix() if pointer_path.exists() else None
 
     versions_summary = []
     for mv in client.search_model_versions(f"name='{model_name}'"):
@@ -442,12 +407,15 @@ def setup_and_promote_registry(
         "runs": run_ids,
         "promotion_gate": {
             "approved": approved,
+            "explicit_production_approval": approve_production,
+            "production_updated": production_updated,
+            "incumbent_version": incumbent["version"] if incumbent else None,
             "reasons": reasons,
             "deltas": deltas,
             "max_psnr_drop": max_psnr_drop,
         },
-        "production_version": str(prod_version),
-        "production_pointer": str(pointer_path.relative_to(base).as_posix()),
+        "production_version": str(prod_version) if prod_version is not None else None,
+        "production_pointer": pointer_relative_path,
         "versions": sorted(versions_summary, key=lambda x: int(x["version"])),
     }
 
@@ -477,11 +445,16 @@ def get_registry_status(tracking_uri: Optional[str] = None, model_name: str = RE
 
 def main():
     parser = argparse.ArgumentParser(description="Manage MLflow Model Registry (Staging / Production)")
-    parser.add_argument("--action", choices=["setup-and-promote", "status"], default="setup-and-promote")
+    parser.add_argument("--action", choices=["setup-and-promote", "status"], default="status")
     parser.add_argument("--tracking-uri", default=None)
     parser.add_argument("--model-name", default=REGISTERED_MODEL_NAME)
     parser.add_argument("--experiment", default=STANDARD_EXPERIMENT)
     parser.add_argument("--max-psnr-drop", type=float, default=1.5)
+    parser.add_argument(
+        "--approve-production",
+        action="store_true",
+        help="Explicitly authorize Production pointer/stage updates if the promotion gate passes.",
+    )
     args = parser.parse_args()
 
     if args.action == "setup-and-promote":
@@ -490,6 +463,7 @@ def main():
             model_name=args.model_name,
             experiment_name=args.experiment,
             max_psnr_drop=args.max_psnr_drop,
+            approve_production=args.approve_production,
         )
     else:
         res = get_registry_status(tracking_uri=args.tracking_uri, model_name=args.model_name)

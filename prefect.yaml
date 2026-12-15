@@ -1,0 +1,27 @@
+name: srgan-mlops
+prefect-version: 3.9.8
+
+pull:
+  - prefect.deployments.steps.set_working_directory:
+      directory: .
+
+deployments:
+  - name: weekly-safe-validation
+    entrypoint: src/orchestration/prefect_flow.py:srgan_workflow
+    description: Read-only validation of the existing SRGAN DVC prerequisites.
+    parameters:
+      mode: validate
+    work_pool:
+      name: srgan-local-process
+      work_queue_name: default
+    schedules:
+      - cron: "0 9 * * 1"
+        timezone: Africa/Tunis
+        active: false
+
+  - name: new-data-request-review
+    entrypoint: src/orchestration/prefect_flow.py:srgan_new_data_request_flow
+    description: Validate a DVC data update request; never fetch, reproduce, or train.
+    work_pool:
+      name: srgan-local-process
+      work_queue_name: default

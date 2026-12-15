@@ -8,13 +8,13 @@ Projet étudiant pour le module **Deep Learning Avancé & MLOps** (TEK-UP).
 
 Restaurer des images basse résolution (anciennes / dégradées) vers une haute résolution avec un facteur d'agrandissement de **x4**, en s'appuyant sur le jeu de données **DIV2K**.
 
-### Périmètre de cette branche (Data & Baseline SRResNet)
-- Pipeline de dégradation et versionnement des données avec **DVC** (stockage distant Google Drive).
-- Dataset PyTorch avec patchs synchronisés (support natif SRResNet 64x64 $\rightarrow$ 256x256 et support bicubique 128x128).
-- Architecture baseline **SRResNet** (blocs résiduels profonds + PixelShuffle x4).
-- Suivi des entraînements et des métriques (PSNR, SSIM, perte L1) avec **MLflow**.
-- Évaluation sur le split de test et export du modèle au format **ONNX**.
-- Script d'inférence pour la restauration d'images individuelles.
+### Périmètre du projet
+- Baseline **SRResNet** (Person 1) et candidat **SRGAN** (Person 2), avec facteur x4.
+- Pipeline de données existant versionné par **DVC** et stockage distant Google Drive.
+- Évaluation existante avec PSNR, SSIM, LPIPS et FID, et exports de résultats stockés.
+- Suivi d'expériences et registre de modèles **MLflow**.
+- API **FastAPI**, interface **React/Nginx**, **Docker Compose**, orchestration Prefect facultative,
+  et métriques opérationnelles Prometheus/Grafana facultatives.
 
 ---
 
@@ -179,10 +179,11 @@ python src/predict.py --input chemin/vers/image_lr.png --output chemin/vers/imag
 
 ### 6.2 Standardisation MLflow & Registre (`Staging` / `Production`)
 
-- Schéma unifié (`src/mlops/mlflow_standard.py`) : mêmes tags (`project`, `task`, `dataset`, `model_family`, `model_name`, `author`, `schema_version`), mêmes hyperparamètres et mêmes métriques (`test_psnr`, `test_ssim`, `test_lpips`, `test_fid`) pour tous les runs dans l'expérience `SR_Comparison`.
-- Gestion du cycle de vie (`src/mlops/registry.py`) pour le modèle enregistré `SuperResolution_X4` (`sqlite:///mlflow.db`) :
-  - v1 (`SRResNet` baseline) : `Staging` → `Production` → `Archived` lors de la promotion de v2.
-  - v2 (`SRGAN` run 2) : `Staging` → validation automatique (LPIPS ↓, FID ↓, garde PSNR) → `Production`.
+- Le nom officiel du modèle enregistré est `SR_SuperResolution_Generator`, utilisé par l'API et le manifest.
+- Le statut par défaut du registre est en lecture seule. Les commandes de staging peuvent enregistrer de nouvelles runs/versions quand elles sont explicitement lancées.
+- La promotion réutilise la garde existante : LPIPS et FID doivent s'améliorer, la baisse de PSNR doit rester au plus à 1,5 dB, et un incumbent ainsi que des métriques finies sont requis.
+- Le passage à Production demande une approbation explicite en plus de la garde. Aucun changement automatique du pointeur Production n'est effectué.
+- La base MLflow, les runs, artifacts et versions existants ne sont ni migrés ni supprimés.
 
 ### 6.3 Monitoring (temps d'inférence & dérive des données)
 
@@ -201,7 +202,79 @@ model, device, meta = load_production_model()    # prêt pour l'inférence FastA
 
 En ligne de commande :
 ```bash
-python -m src.mlops.run_mlops --fresh
+python -m src.mlops.registry --action status
 python -m src.mlops.production_model --verify
 pytest -v tests/test_mlops.py
 ```
+
+## 7. Services et workflow MLOps sûrs
+
+### Installation et lancement local
+
+Installer les dépendances de base et les dépendances API selon le poste de travail :
+
+```bash
+python -m venv .venv
+# Windows PowerShell: .venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+pip install -r requirements-api.txt
+```
+
+Lancer l'API :
+
+```bash
+uvicorn backend.app.main:app --host 0.0.0.0 --port 8000
+```
+
+FastAPI publie Swagger UI à `http://localhost:8000/docs` et OpenAPI JSON à
+`http://localhost:8000/openapi.json`. La dérive d'entrée est disponible à
+`POST /monitoring/drift`; les résumés de distribution des prédictions sont
+disponibles à `GET /monitoring/prediction-drift`. Leur profil SR distinct est
+absent par défaut, donc le scoring de dérive des prédictions reste `UNAVAILABLE`
+jusqu'à ce qu'un baseline de sorties SR approuvé soit fourni.
+
+Lancer l'interface depuis `frontend/` avec `npm ci` puis `npm run dev`. Les URL de développement habituelles sont `http://localhost:8000` pour l'API et `http://localhost:5173` pour React. Vérifier `frontend/package.json` si le port de développement a changé.
+
+Pour les services Compose par défaut :
+
+```bash
+docker compose up --build
+```
+
+L'interface est publiée sur `http://localhost:3000`, l'API sur `http://localhost:8000` et MLflow sur `http://localhost:5000`. Arrêter avec `docker compose down`, sans `-v`, pour conserver le volume MLflow. Sur ce poste Windows, le contexte frontend OneDrive contient des reparse points; la compilation a été vérifiée avec un contexte temporaire propre hors OneDrive. Voir [DOCKER_GUIDE.md](docs/DOCKER_GUIDE.md).
+
+### Prefect facultatif
+
+Installer Prefect séparément puis exécuter le flux en mode validation :
+
+```bash
+pip install -r requirements-orchestration.txt
+python -m src.orchestration.prefect_flow --mode validate
+```
+
+La validation est le mode par défaut. L'évaluation peut être demandée avec `--mode evaluate` lorsque données et checkpoints locaux sont disponibles. Ses sorties passent par un répertoire temporaire. Le mode `train` est refusé car le script SRGAN existant écrit ses checkpoints dans le répertoire protégé.
+
+Pour démarrer l'interface Prefect facultative, exécuter `docker compose --profile orchestration up -d prefect-server`, puis définir `PREFECT_API_URL=http://127.0.0.1:4200/api` avant de lancer le flux sur l'hôte.
+
+`prefect.yaml` contient un déploiement de validation hebdomadaire en pause et un
+flux manuel de validation des mises à jour DVC. Voir `docs/PREFECT_GUIDE.md` pour
+créer un worker local; aucun ordonnanceur Prefect n'a été activé pendant l'audit.
+
+### Monitoring facultatif
+
+```bash
+docker compose --profile monitoring up -d prometheus grafana
+```
+
+Prometheus : `http://localhost:9090`. Grafana : `http://localhost:3001`. Le dashboard présente uniquement readiness, requêtes API, erreurs et résumé de latence, pas la qualité des images.
+
+### CI, CT et tests
+
+- CI : `python -m pytest -v tests backend/tests`, `flake8 src backend`, `black --check src backend`, puis `docker compose config`.
+- GHCR : publication uniquement sur push `main` après succès qualité et build. Aucun déploiement serveur n'est configuré.
+- CT : un changement du pointeur `data/raw.dvc` ou une demande `workflow_dispatch` déclenche une validation locale du config et de la présence des données. `request_training=true` attend une revue via l'Environment GitHub `ct-training-approval`. Même après revue, aucun entraînement ne s'exécute car le trainer existant ne sait pas isoler ses checkpoints.
+- Voir [MLOPS_WORKFLOW.md](docs/MLOPS_WORKFLOW.md), [PREFECT_GUIDE.md](docs/PREFECT_GUIDE.md), [MONITORING_GUIDE.md](docs/MONITORING_GUIDE.md), [CI_CD_GUIDE.md](docs/CI_CD_GUIDE.md) et [CT_GUIDE.md](docs/CT_GUIDE.md).
+
+### Limitations actuelles
+
+DIV2K HR n'est pas présent dans le checkout audité et l'accès au cache DVC a échoué. Le DAG n'a pas été reproduit et les métriques stockées n'ont pas été recalculées. Prefect n'est pas installé dans l'environnement courant, et l'accès au Docker Engine a été refusé. Le dépôt n'a pas de cible de déploiement configurée. Ces limites empêchent de revendiquer une reproduction complète ou une exécution runtime de tous les services.

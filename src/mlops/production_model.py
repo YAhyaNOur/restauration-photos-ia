@@ -8,10 +8,12 @@ from typing import Any, Dict, Optional
 import torch
 import yaml
 
+from src.models.mlflow_registry import REGISTERED_MODEL_NAME
+
 from src.mlops.mlflow_standard import configure_mlflow, get_tracking_uri
 from src.mlops.paths import ROOT_DIR, get_default_config_path, import_srresnet
 
-DEFAULT_MODEL_NAME = "SuperResolution_X4"
+DEFAULT_MODEL_NAME = REGISTERED_MODEL_NAME
 POINTER_REL_PATH = Path("configs/production_model.json")
 
 

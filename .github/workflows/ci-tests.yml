@@ -2,7 +2,7 @@ name: CI - style, tests et build Docker
 
 on:
   push:
-    branches: [main, person2-srgan-final, feat/person2-mlops-workflow]
+    branches: ["**"]
   pull_request:
 
 permissions:
@@ -35,6 +35,11 @@ jobs:
       - name: Lancer les tests avec pytest
         run: pytest -v tests backend/tests
 
+      - name: Valider la syntaxe CI et Docker Compose
+        run: |
+          python -c "import yaml; yaml.load(open('.github/workflows/ci-tests.yml', encoding='utf-8'), Loader=yaml.BaseLoader)"
+          docker compose config --quiet
+
   docker-build:
     runs-on: ubuntu-latest
     needs: qualite
@@ -54,6 +59,24 @@ jobs:
           load: false
           tags: srgan-api:ci
 
+      - name: Valider le build de l'image Docker inference
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile.inference
+          push: false
+          load: false
+          tags: srgan-inference:ci
+
+      - name: Valider le build de l'image Docker training
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile.training
+          push: false
+          load: false
+          tags: srgan-training:ci
+
       - name: Valider le build de l'image Docker Frontend
         uses: docker/build-push-action@v6
         with:
@@ -64,7 +87,7 @@ jobs:
           tags: srgan-frontend:ci
 
   publish-ghcr:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: docker-build
     runs-on: ubuntu-latest
     permissions:
@@ -88,7 +111,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: ./Dockerfile
+          file: ./Dockerfile.inference
           push: true
           tags: ghcr.io/yahyanour/restauration-photos-ia:${{ github.sha }}
 

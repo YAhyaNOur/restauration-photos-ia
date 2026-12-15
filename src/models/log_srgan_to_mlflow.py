@@ -23,13 +23,18 @@ from src.models.mlflow_registry import (
 
 def main() -> None:
     """Log verified Run 2 SRGAN test results and promote best generator (epoch 18) to Production."""
-    parser = argparse.ArgumentParser(description="Log SRGAN Run 2 to MLflow and promote to Production")
+    parser = argparse.ArgumentParser(description="Log SRGAN Run 2 and optionally request guarded Production promotion")
     parser.add_argument("--config", default="configs/srgan_config.yaml")
     parser.add_argument("--srgan-metrics", default="results/metrics/srgan_test_metrics.json")
     parser.add_argument("--comparison", default="results/metrics/comparison_report.json")
     parser.add_argument("--checkpoint", default="checkpoints/srgan_generator_best.pt")
     parser.add_argument("--tracking-uri", default=None)
-    parser.add_argument("--stage", default="Production", choices=["None", "Staging", "Production", "Archived"])
+    parser.add_argument("--stage", default="Staging", choices=["None", "Staging", "Production", "Archived"])
+    parser.add_argument(
+        "--approve-production",
+        action="store_true",
+        help="Authorize Production transition only when an incumbent exists and the shared gate passes.",
+    )
     args = parser.parse_args()
 
     cfg = yaml.safe_load(Path(args.config).read_text(encoding="utf-8"))
@@ -108,6 +113,7 @@ def main() -> None:
         },
         tracking_uri=args.tracking_uri,
         archive_existing_versions=True,
+        approve_production=args.approve_production,
     )
     print(f"SRGAN logged (run_id={run_id}) and registered as v{reg['version']} ({reg['stage']})")
 

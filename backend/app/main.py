@@ -1,11 +1,13 @@
 """FastAPI backend exposing Person 2 SRGAN super-resolution, MLflow registry, and monitoring."""
 
 import csv
+from datetime import datetime, timezone
 import io
 import json
 from pathlib import Path
 import sys
 from threading import Lock
+import time
 from typing import Any, Callable, Dict, Optional
 
 from fastapi import Body, FastAPI, File, HTTPException, Query, UploadFile
@@ -29,6 +31,7 @@ from backend.app.model_provider import ProductionModelProvider, get_model_provid
 from src.models.mlflow_registry import REGISTERED_MODEL_NAME, get_tracking_uri, resolve_registry_model  # noqa: E402
 from src.monitoring.data_drift import DriftMonitor  # noqa: E402
 from src.monitoring.latency import InferenceMonitor, summarize_latency  # noqa: E402
+from src.monitoring.prediction_drift import PredictionDriftMonitor  # noqa: E402
 from src.predict import predict as run_sr_predict  # noqa: E402
 
 
@@ -70,9 +73,15 @@ def _decode_uploaded_image(raw_bytes: bytes) -> Image.Image:
 def create_app(
     provider: Optional[ProductionModelProvider] = None,
     predictor_fn: Optional[Callable[[Image.Image], Image.Image]] = None,
+    request_log_path: str | Path = PROJECT_ROOT / "logs" / "api_requests.jsonl",
     latency_log_path: str | Path = PROJECT_ROOT / "logs" / "inference_latency.jsonl",
     drift_log_path: str | Path = PROJECT_ROOT / "logs" / "data_drift.jsonl",
     drift_profile_path: str | Path = PROJECT_ROOT / "results" / "metrics" / "reference_drift_profile.json",
+    prediction_drift_log_path: str | Path = PROJECT_ROOT / "logs" / "prediction_drift.jsonl",
+    prediction_drift_profile_path: str | Path = PROJECT_ROOT
+    / "results"
+    / "metrics"
+    / "reference_prediction_drift_profile.json",
     tracking_uri: Optional[str] = None,
 ) -> FastAPI:
     """Build and configure the SRGAN FastAPI application."""
@@ -95,6 +104,7 @@ def create_app(
             "X-Model-Stage",
             "X-Model-Epoch",
             "X-Drift-Severity",
+            "X-Prediction-Drift-Severity",
         ],
     )
 
@@ -108,9 +118,15 @@ def create_app(
     app.state.cached_model = None
     app.state.cached_meta = None
     app.state.tracking_uri = tracking_uri
+    app.state.request_log_path = Path(request_log_path)
     app.state.latency_log_path = Path(latency_log_path)
     app.state.drift_log_path = Path(drift_log_path)
     app.state.drift_profile_path = Path(drift_profile_path)
+    app.state.prediction_drift_log_path = Path(prediction_drift_log_path)
+    app.state.prediction_drift_monitor = PredictionDriftMonitor(
+        reference_profile_path=prediction_drift_profile_path,
+        log_path=app.state.prediction_drift_log_path,
+    )
     app.state.latency_monitor = InferenceMonitor(log_path=app.state.latency_log_path)
     app.state.drift_monitor = DriftMonitor(
         reference_profile_path=app.state.drift_profile_path,
@@ -124,6 +140,8 @@ def create_app(
     async def collect_request_metrics(request, call_next):
         if request.url.path == "/metrics":
             return await call_next(request)
+        started = time.perf_counter()
+        status_code = 500
         try:
             response = await call_next(request)
             status_code = response.status_code
@@ -136,6 +154,20 @@ def create_app(
             key = (request.method, path, str(status_code))
             with app.state.metrics_lock:
                 app.state.request_metrics[key] = app.state.request_metrics.get(key, 0) + 1
+            event = {
+                "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+                "method": request.method,
+                "route": path,
+                "status_code": status_code,
+                "elapsed_ms": (time.perf_counter() - started) * 1000.0,
+            }
+            try:
+                app.state.request_log_path.parent.mkdir(parents=True, exist_ok=True)
+                with app.state.request_log_path.open("a", encoding="utf-8") as stream:
+                    stream.write(json.dumps(event) + "\n")
+            except OSError:
+                # Logging must not convert a successful API response into a failure.
+                pass
         return response
 
     def _get_or_load_predictor() -> tuple[Callable[[Image.Image], Image.Image], Dict[str, Any]]:
@@ -355,6 +387,14 @@ def create_app(
             raise HTTPException(status_code=500, detail=f"Super-resolution inference failed: {exc}") from exc
 
         latest_rec = app.state.latency_monitor.records[-1]
+        try:
+            prediction_drift = app.state.prediction_drift_monitor.evaluate_image(
+                sr_image,
+                sample_id=file.filename or "prediction",
+            )
+            prediction_drift_severity = prediction_drift["severity"]
+        except Exception:
+            prediction_drift_severity = "ERROR"
         buf = io.BytesIO()
         pil_fmt = "PNG" if output_format == "png" else "JPEG"
         sr_image.save(buf, format=pil_fmt)
@@ -367,6 +407,7 @@ def create_app(
             "X-Model-Stage": str(meta.get("stage", "Production")),
             "X-Model-Epoch": str(meta.get("epoch", 18)),
             "X-Drift-Severity": drift_severity,
+            "X-Prediction-Drift-Severity": prediction_drift_severity,
         }
         return StreamingResponse(buf, media_type=f"image/{output_format}", headers=headers)
 
@@ -409,6 +450,11 @@ def create_app(
         except FileNotFoundError as exc:
             raise HTTPException(status_code=503, detail=f"Reference drift profile missing: {exc}") from exc
         return report
+
+    @app.get("/monitoring/prediction-drift")
+    def get_prediction_drift_summary() -> Dict[str, Any]:
+        """Return SR-output distribution status, not ground-truth model quality."""
+        return app.state.prediction_drift_monitor.summary()
 
     return app
 
