@@ -121,6 +121,7 @@ def test_health_and_models_and_metrics_endpoints():
         h = r_health.json()
         assert h["status"] == "ok"
         assert h["model_available"] is True
+        assert h["model_loaded"] is True
         assert h["stage"] == "Production"
         assert h["epoch"] == 18
 
@@ -166,6 +167,16 @@ def test_predict_success_and_error_cases():
         bad_resp = client.post("/predict", files={"file": ("bad.png", b"not-an-image", "image/png")})
         assert bad_resp.status_code == 400
 
+        # Unsupported decodable formats and oversized dimensions are rejected before inference.
+        gif_buffer = io.BytesIO()
+        Image.new("RGB", (8, 8), color="red").save(gif_buffer, format="GIF")
+        unsupported = client.post("/predict", files={"file": ("sample.gif", gif_buffer.getvalue(), "image/gif")})
+        assert unsupported.status_code == 415
+        oversized_buffer = io.BytesIO()
+        Image.new("RGB", (4097, 1), color="red").save(oversized_buffer, format="PNG")
+        oversized = client.post("/predict", files={"file": ("large.png", oversized_buffer.getvalue(), "image/png")})
+        assert oversized.status_code == 413
+
         # Inference runtime failure -> 500
         def _boom(_img: Image.Image) -> Image.Image:
             raise RuntimeError("Simulated inference error")
@@ -179,7 +190,7 @@ def test_predict_success_and_error_cases():
         missing_dir.mkdir()
         missing_client, _ = _build_test_context(missing_dir, with_checkpoint=False, with_mlflow=False)
         h_deg = missing_client.get("/health")
-        assert h_deg.status_code == 200
+        assert h_deg.status_code == 503
         assert h_deg.json()["status"] == "degraded"
         m_resp = missing_client.post("/predict", files={"file": ("sample.png", png_bytes, "image/png")})
         assert m_resp.status_code == 503
@@ -222,5 +233,12 @@ def test_monitoring_latency_and_drift_endpoints():
         # Invalid upload on drift endpoint -> 400
         d_bad = client.post("/monitoring/drift", files={"file": ("bad.bin", b"12345", "application/octet-stream")})
         assert d_bad.status_code == 400
+
+        metrics = client.get("/metrics")
+        assert metrics.status_code == 200
+        assert metrics.headers["content-type"].startswith("text/plain")
+        assert "srgan_api_requests_total" in metrics.text
+        assert "srgan_inference_latency_ms" in metrics.text
+        assert 'srgan_api_health{status="ok"} 1' in metrics.text
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
