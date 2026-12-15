@@ -49,19 +49,35 @@ def test_ct_request_validation_is_read_only_and_requires_isolated_outputs(tmp_pa
     assert Path(report["candidate_output"]).is_relative_to(tmp_path.resolve())
 
 
-def test_ct_request_rejects_missing_dataset_and_protected_checkpoint_output(tmp_path: Path):
+def test_ct_request_reports_missing_dataset_and_rejects_protected_checkpoint_output(tmp_path: Path):
     _valid_ct_workspace(tmp_path)
     missing_data_dir = tmp_path / "data" / "raw" / "DIV2K_valid_HR"
     (missing_data_dir / "fixture.png").unlink()
     missing_data_dir.rmdir()
-    with pytest.raises(FileNotFoundError, match="DVC dataset directories"):
-        validate_ct_request(tmp_path, "configs/srgan_config.yaml", "artifacts/ct-candidates/1")
+    report = validate_ct_request(tmp_path, "configs/srgan_config.yaml", "artifacts/ct-candidates/1")
+    assert report["status"] == "validated_for_review"
+    assert report["dataset_status"] == "unavailable"
+    assert report["training_prerequisites_met"] is False
+    assert any(path.endswith("DIV2K_valid_HR") for path in report["missing_dataset_directories"])
 
     valid_data_dir = tmp_path / "data" / "raw" / "DIV2K_valid_HR"
     valid_data_dir.mkdir()
     (valid_data_dir / "fixture.png").write_bytes(b"fixture-only")
     with pytest.raises(ValueError, match="outside the protected checkpoints directory"):
         validate_ct_request(tmp_path, "configs/srgan_config.yaml", "checkpoints/candidate.pt")
+
+
+def test_ct_request_reports_missing_ignored_checkpoints_without_fetching_or_training(tmp_path: Path):
+    _valid_ct_workspace(tmp_path)
+    (tmp_path / "checkpoints" / "srgan_generator_best.pt").unlink()
+
+    report = validate_ct_request(tmp_path, "configs/srgan_config.yaml", "artifacts/ct-candidates/request-2")
+
+    assert report["dataset_status"] == "available"
+    assert report["training_prerequisites_met"] is False
+    assert report["missing_checkpoints"] == ["checkpoints/srgan_generator_best.pt"]
+    assert report["dvc_fetch_or_reproduction_executed"] is False
+    assert report["training_executed"] is False
 
 
 def test_ct_request_refuses_existing_output(tmp_path: Path):
