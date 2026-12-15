@@ -111,7 +111,7 @@ def main() -> None:
         model_type="srgan",
         person="Person 2",
         session_name="srgan_x4_run2",
-        stage_intent="Production",
+        stage_intent="Staging",
     )
     p2_params = build_standard_params(
         model_name="SRGAN",
@@ -147,7 +147,7 @@ def main() -> None:
             mlflow.log_artifacts(str(PROJECT_ROOT / "results" / "plots"), artifact_path="plots")
         train_run_id = train_run.info.run_id
 
-    # 3. Log SRGAN Run 2 final comparison run -> Production
+    # 3. Log SRGAN Run 2 final comparison run -> Staging.
     p2_ckpt = PROJECT_ROOT / "checkpoints" / "srgan_generator_best.pt"
     p2_metrics = {
         "test_psnr": srgan_metrics["psnr"],
@@ -172,7 +172,7 @@ def main() -> None:
     v2_info = register_and_transition_model(
         run_id=p2_run_id,
         model_name=REGISTERED_MODEL_NAME,
-        stage="Production",
+        stage="Staging",
         description="SRGAN Run 2 best generator (epoch 18, lowest val_lpips=0.4512).",
         version_tags={
             "model_type": "srgan",
@@ -199,13 +199,6 @@ def main() -> None:
         stage_or_alias="Staging",
         tracking_uri=tracking_uri,
     )
-
-    # Update configs/production_model.json with registered MLflow metadata
-    prod_cfg_path = PROJECT_ROOT / "configs" / "production_model.json"
-    prod_cfg = json.loads(prod_cfg_path.read_text(encoding="utf-8"))
-    prod_cfg["mlflow_version"] = v2_info["version"]
-    prod_cfg["mlflow_run_id"] = p2_run_id
-    prod_cfg_path.write_text(json.dumps(prod_cfg, indent=2), encoding="utf-8")
 
     client = MlflowClient(tracking_uri=tracking_uri)
     with warnings.catch_warnings():
@@ -234,7 +227,7 @@ def main() -> None:
     }
     out_path = PROJECT_ROOT / "logs" / "mlflow_registry_export.json"
     out_path.write_text(json.dumps(export, indent=2), encoding="utf-8")
-    print(f"MLflow registry populated and exported to {out_path}")
+    print(f"MLflow Staging versions exported to {out_path}; Production pointer was not changed")
 
 
 if __name__ == "__main__":

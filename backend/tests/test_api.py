@@ -7,7 +7,9 @@ import shutil
 import tempfile
 
 from fastapi.testclient import TestClient
+import mlflow
 import numpy as np
+from mlflow.tracking import MlflowClient
 from PIL import Image
 
 from backend.app.main import create_app
@@ -57,6 +59,12 @@ def _build_test_context(tmp_path: Path, with_checkpoint: bool = True, with_mlflo
 
     tracking_uri = f"sqlite:///{(tmp_path / 'test_mlflow.db').as_posix()}"
     if with_mlflow:
+        mlflow.set_tracking_uri(tracking_uri)
+        mlflow.set_registry_uri(tracking_uri)
+        mlflow.create_experiment(
+            "Test_API_Comparison",
+            artifact_location=(tmp_path / "mlartifacts").as_uri(),
+        )
         cfg = {
             "degrade": {"scale": 4},
             "model": {"num_blocks": 16, "num_features": 64},
@@ -72,12 +80,26 @@ def _build_test_context(tmp_path: Path, with_checkpoint: bool = True, with_mlflo
             checkpoint_path=ckpt_path if with_checkpoint else None,
             tracking_uri=tracking_uri,
         )
-        register_and_transition_model(
+        registered = register_and_transition_model(
             run_id=run_id,
             model_name=REGISTERED_MODEL_NAME,
-            stage="Production",
+            stage="Staging",
             version_tags={"checkpoint_path": str(ckpt_path)},
             tracking_uri=tracking_uri,
+        )
+        # Seed a Production entry directly as fixture state; the production helper
+        # is deliberately guarded and is not the subject of these API tests.
+        client = MlflowClient(tracking_uri=tracking_uri)
+        client.set_registered_model_alias(
+            name=REGISTERED_MODEL_NAME,
+            alias="production",
+            version=registered["version"],
+        )
+        client.transition_model_version_stage(
+            name=REGISTERED_MODEL_NAME,
+            version=registered["version"],
+            stage="Production",
+            archive_existing_versions=False,
         )
 
     ref_dir = tmp_path / "ref_imgs"
@@ -103,9 +125,12 @@ def _build_test_context(tmp_path: Path, with_checkpoint: bool = True, with_mlflo
     app = create_app(
         provider=provider,
         predictor_fn=_mock_predictor,
+        request_log_path=tmp_path / "requests.jsonl",
         latency_log_path=tmp_path / "latency.jsonl",
         drift_log_path=tmp_path / "drift.jsonl",
         drift_profile_path=profile_path,
+        prediction_drift_log_path=tmp_path / "prediction_drift.jsonl",
+        prediction_drift_profile_path=tmp_path / "prediction_reference.json",
         tracking_uri=tracking_uri,
     )
     return TestClient(app), app
@@ -115,6 +140,12 @@ def test_health_and_models_and_metrics_endpoints():
     tmp_dir = Path(tempfile.mkdtemp(prefix="api_test_"))
     try:
         client, _ = _build_test_context(tmp_dir)
+
+        assert client.get("/docs").status_code == 200
+        openapi = client.get("/openapi.json")
+        assert openapi.status_code == 200
+        assert "/predict" in openapi.json()["paths"]
+        assert "/monitoring/prediction-drift" in openapi.json()["paths"]
 
         r_health = client.get("/health")
         assert r_health.status_code == 200
@@ -160,6 +191,12 @@ def test_predict_success_and_error_cases():
         assert resp.headers["content-type"] == "image/png"
         assert resp.headers["x-input-size"] == "16x16"
         assert resp.headers["x-output-size"] == "64x64"
+        assert resp.headers["x-prediction-drift-severity"] == "UNAVAILABLE"
+        prediction_log = tmp_dir / "prediction_drift.jsonl"
+        assert prediction_log.is_file()
+        prediction_report = json.loads(prediction_log.read_text(encoding="utf-8").splitlines()[0])
+        assert prediction_report["monitoring_status"] == "reference_unavailable"
+        assert "prediction_statistics" in prediction_report
         with Image.open(io.BytesIO(resp.content)) as out_img:
             assert out_img.size == (64, 64)
 
@@ -224,6 +261,15 @@ def test_monitoring_latency_and_drift_endpoints():
         assert r2.status_code == 200
         assert r2.json()["summary"]["count"] == 1
         assert client.get("/monitoring/latency").status_code == 200
+        prediction_drift = client.get("/monitoring/prediction-drift")
+        assert prediction_drift.status_code == 200
+        assert prediction_drift.json()["reference_profile_available"] is False
+
+        request_log = tmp_dir / "requests.jsonl"
+        request_events = [json.loads(line) for line in request_log.read_text(encoding="utf-8").splitlines()]
+        assert request_events
+        assert all("elapsed_ms" in event and "status_code" in event for event in request_events)
+        assert all("query" not in event and "filename" not in event for event in request_events)
 
         # Drift check on in-distribution random sample vs shifted overexposed sample
         ok_png = _make_png_bytes(width=32, height=32, random_noise=True)

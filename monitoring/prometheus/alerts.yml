@@ -1,0 +1,31 @@
+groups:
+  - name: srgan-api-availability
+    rules:
+      - alert: SRGANAPITargetDown
+        expr: up{job="srgan-fastapi"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: SRGAN API metrics endpoint is unreachable
+          description: Prometheus has failed to scrape the FastAPI /metrics endpoint for at least one minute.
+
+      - alert: SRGANAPIUnhealthy
+        expr: srgan_api_health{status="ok"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: SRGAN API reports unhealthy model readiness
+          description: The API readiness metric has reported a degraded state for at least two minutes.
+
+  - name: srgan-api-performance
+    rules:
+      - alert: SRGANInferenceLatencyHigh
+        expr: srgan_inference_latency_ms{quantile="0.95"} > 2000
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: SRGAN inference p95 latency exceeds the configured SLA
+          description: The existing API latency monitor's 2000 ms SLA threshold has been exceeded for at least five minutes.

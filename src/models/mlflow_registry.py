@@ -7,9 +7,10 @@ Standardizes tags, parameters, metrics, and artifacts across all runs
 
 from datetime import datetime, timezone
 import hashlib
+import math
 import os
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional, Tuple
 import warnings
 
 import mlflow
@@ -152,13 +153,36 @@ def register_and_transition_model(
     version_tags: Optional[Dict[str, str]] = None,
     tracking_uri: Optional[str] = None,
     archive_existing_versions: bool = True,
+    approve_production: bool = False,
+    max_psnr_drop: float = 1.5,
 ) -> Dict[str, Any]:
-    """Register a run's model artifact in MLflow Model Registry and assign stage + alias."""
+    """Register a run artifact; Production requires the shared gate and explicit approval."""
     if stage not in ("None", "Staging", "Production", "Archived"):
         raise ValueError(f"Unsupported MLflow registry stage: {stage!r}")
 
     uri = get_tracking_uri(tracking_uri)
     client = MlflowClient(tracking_uri=uri)
+
+    if stage == "Production":
+        incumbent = resolve_registry_model(
+            model_name=model_name,
+            stage_or_alias="Production",
+            tracking_uri=uri,
+        )
+        incumbent_run = client.get_run(incumbent["run_id"]) if incumbent else None
+        candidate_run = client.get_run(run_id)
+        approved, reasons, _ = evaluate_promotion_gate(
+            staging_metrics=candidate_run.data.metrics,
+            production_metrics=incumbent_run.data.metrics if incumbent_run else None,
+            max_psnr_drop=max_psnr_drop,
+        )
+        if not approved:
+            raise ValueError("Production promotion gate rejected candidate: " + "; ".join(reasons))
+        if not approve_production:
+            raise ValueError(
+                "Production gate passed, but explicit approval is required; "
+                "pass approve_production=True after reviewing the candidate."
+            )
 
     try:
         client.get_registered_model(model_name)
@@ -200,6 +224,79 @@ def register_and_transition_model(
         "tags": dict(refreshed.tags or {}),
         "updated_utc": datetime.now(timezone.utc).isoformat(),
     }
+
+
+def evaluate_promotion_gate(
+    staging_metrics: Dict[str, float],
+    production_metrics: Optional[Dict[str, float]],
+    max_psnr_drop: float = 1.5,
+) -> Tuple[bool, List[str], Dict[str, Optional[float]]]:
+    """Apply the shared LPIPS/FID/PSNR guard without modifying MLflow state."""
+    if not production_metrics:
+        return False, ["No Production incumbent is available; automatic bootstrap is blocked."], {}
+
+    try:
+        max_psnr_drop = float(max_psnr_drop)
+    except (TypeError, ValueError):
+        return False, ["Invalid PSNR drop guard; expected a finite non-negative value."], {}
+    if not math.isfinite(max_psnr_drop) or max_psnr_drop < 0:
+        return False, ["Invalid PSNR drop guard; expected a finite non-negative value."], {}
+
+    def finite_metric(metrics: Dict[str, float], key: str) -> Optional[float]:
+        value = metrics.get(key)
+        if value is None:
+            return None
+        try:
+            numeric_value = float(value)
+        except (TypeError, ValueError):
+            return None
+        return numeric_value if math.isfinite(numeric_value) else None
+
+    st_lpips = finite_metric(staging_metrics, "test_lpips")
+    pr_lpips = finite_metric(production_metrics, "test_lpips")
+    st_fid = finite_metric(staging_metrics, "test_fid")
+    pr_fid = finite_metric(production_metrics, "test_fid")
+    st_psnr = finite_metric(staging_metrics, "test_psnr")
+    pr_psnr = finite_metric(production_metrics, "test_psnr")
+    deltas = {
+        "psnr_delta": (st_psnr - pr_psnr) if st_psnr is not None and pr_psnr is not None else None,
+        "lpips_delta": (st_lpips - pr_lpips) if st_lpips is not None and pr_lpips is not None else None,
+        "fid_delta": (st_fid - pr_fid) if st_fid is not None and pr_fid is not None else None,
+    }
+
+    reasons: List[str] = []
+    checks = {
+        "LPIPS": st_lpips is not None and pr_lpips is not None,
+        "FID": st_fid is not None and pr_fid is not None,
+        "PSNR": st_psnr is not None and pr_psnr is not None,
+    }
+    missing = [name for name, available in checks.items() if not available]
+    if missing:
+        reasons.append("Promotion blocked: missing or non-finite metrics for " + ", ".join(missing))
+
+    lpips_ok = checks["LPIPS"] and st_lpips < pr_lpips
+    fid_ok = checks["FID"] and st_fid < pr_fid
+    psnr_ok = checks["PSNR"] and deltas["psnr_delta"] >= -max_psnr_drop
+    reasons.extend(
+        [
+            (
+                f"LPIPS improved: {pr_lpips:.4f} -> {st_lpips:.4f}"
+                if lpips_ok
+                else f"LPIPS did not improve: prod={pr_lpips}, staging={st_lpips}"
+            ),
+            (
+                f"FID improved: {pr_fid:.2f} -> {st_fid:.2f}"
+                if fid_ok
+                else f"FID did not improve: prod={pr_fid}, staging={st_fid}"
+            ),
+            (
+                f"PSNR drop within guard ({deltas['psnr_delta']:+.2f} dB >= -{max_psnr_drop:.2f} dB)"
+                if psnr_ok
+                else f"PSNR drop exceeds guard ({deltas['psnr_delta']} dB < -{max_psnr_drop:.2f} dB)"
+            ),
+        ]
+    )
+    return bool(lpips_ok and fid_ok and psnr_ok), reasons, deltas
 
 
 def resolve_registry_model(

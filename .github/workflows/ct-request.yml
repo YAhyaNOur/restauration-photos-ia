@@ -1,0 +1,62 @@
+name: CT request validation (no training)
+
+on:
+  push:
+    paths:
+      - "data/raw.dvc"
+      - "configs/srgan_config.yaml"
+      - "scripts/validate_ct_request.py"
+  workflow_dispatch:
+    inputs:
+      trigger_source:
+        description: Reason for requesting validation
+        type: choice
+        options: [dvc-data-update, reviewed-input-drift]
+        required: true
+      request_training:
+        description: Request human review for a future training run
+        type: boolean
+        default: false
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  validate-request:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout request source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install validation dependency
+        run: python -m pip install PyYAML==6.0.3
+
+      - name: Validate candidate request without fetching data or training
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REQUEST_SOURCE: ${{ inputs.trigger_source }}
+        run: |
+          if [ "$EVENT_NAME" = "push" ]; then REQUEST_SOURCE="dvc-data-update"; fi
+          python scripts/validate_ct_request.py \
+            --root . \
+            --config configs/srgan_config.yaml \
+            --trigger-source "$REQUEST_SOURCE" \
+            --candidate-output "artifacts/ct-candidates/${GITHUB_RUN_ID}"
+
+  human-review:
+    if: github.event_name == 'workflow_dispatch' && inputs.request_training
+    needs: validate-request
+    runs-on: ubuntu-latest
+    environment: ct-training-approval
+    steps:
+      - name: Record approval boundary
+        run: |
+          echo "The request passed read-only validation and was reviewed."
+          echo "Actual training remains disabled until a safe isolated trainer is implemented."
+          echo "No model training, DVC operation, MLflow write, or deployment ran in this workflow."

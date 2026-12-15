@@ -1,0 +1,22 @@
+FROM python:3.11-slim
+
+WORKDIR /workspace
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/workspace
+
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY src/ ./src/
+COPY configs/ ./configs/
+COPY metrics/ ./metrics/
+COPY results/metrics/ ./results/metrics/
+COPY params.yaml ./
+
+RUN mkdir -p data checkpoints logs
+
+# Safe default: show CLI options only. Actual training is deliberately not the
+# image's default command because the existing trainer writes into checkpoints/.
+CMD ["python", "-m", "src.models.train_srgan", "--help"]

@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: SRGAN
+    orgId: 1
+    folder: SRGAN
+    type: file
+    disableDeletion: true
+    editable: false
+    options:
+      path: /var/lib/grafana/dashboards

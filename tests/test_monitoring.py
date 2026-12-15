@@ -7,6 +7,7 @@ from PIL import Image
 
 from src.monitoring.data_drift import DriftMonitor, build_reference_profile, check_batch_drift, check_drift
 from src.monitoring.latency import InferenceMonitor, summarize_latency
+from src.monitoring.prediction_drift import PredictionDriftMonitor
 
 
 def test_inference_monitor_tracks_latency_and_sla(tmp_path: Path):
@@ -58,3 +59,39 @@ def test_data_drift_detects_shifted_image(tmp_path: Path):
     batch_ok = check_batch_drift(ref_paths, profile, batch_id="ref_batch")
     assert batch_ok["drift_detected"] is False
     assert batch_ok["batch_size"] == 4
+
+
+def test_prediction_drift_logs_summary_without_reference_or_image_content(tmp_path: Path):
+    image = Image.fromarray(np.full((24, 24, 3), 128, dtype=np.uint8), mode="RGB")
+    log_path = tmp_path / "prediction.jsonl"
+    monitor = PredictionDriftMonitor(tmp_path / "missing_profile.json", log_path)
+
+    report = monitor.evaluate_image(image, sample_id="fixture-output")
+    summary = monitor.summary()
+    stored = log_path.read_text(encoding="utf-8")
+
+    assert report["severity"] == "UNAVAILABLE"
+    assert report["drift_detected"] is None
+    assert summary["sample_count"] == 1
+    assert summary["unavailable_count"] == 1
+    assert "prediction_statistics" in report
+    assert "fixture-output" in stored
+    assert "PIL" not in stored
+
+
+def test_prediction_drift_uses_separate_approved_reference_profile(tmp_path: Path):
+    rng = np.random.default_rng(123)
+    ref_paths = []
+    for index in range(4):
+        path = tmp_path / f"approved_sr_{index}.png"
+        Image.fromarray(rng.integers(90, 160, size=(64, 64, 3), dtype=np.uint8), mode="RGB").save(path)
+        ref_paths.append(path)
+    profile_path = tmp_path / "prediction_reference.json"
+    build_reference_profile(ref_paths, output_path=profile_path, profile_name="approved_sr_outputs")
+    monitor = PredictionDriftMonitor(profile_path, tmp_path / "prediction.jsonl")
+
+    drifted = monitor.evaluate_image(Image.fromarray(np.full((64, 64, 3), 250, dtype=np.uint8), mode="RGB"))
+
+    assert drifted["monitoring_status"] == "available"
+    assert drifted["profile_name"] == "approved_sr_outputs"
+    assert drifted["drift_detected"] is True

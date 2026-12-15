@@ -35,6 +35,15 @@ from src.mlops.monitoring import (
 from src.mlops.paths import import_srresnet
 from src.mlops.production_model import get_production_model_info, get_production_model_path, load_production_model
 from src.mlops.registry import evaluate_promotion_gate, setup_and_promote_registry
+from src.mlops.run_mlops import run_all
+from src.models.mlflow_registry import (
+    REGISTERED_MODEL_NAME,
+    build_standard_params as build_registry_params,
+    build_standard_tags as build_registry_tags,
+    log_standardized_run,
+    register_and_transition_model,
+)
+from mlflow.tracking import MlflowClient
 
 
 def _make_sample_config():
@@ -108,8 +117,27 @@ def test_promotion_gate_rules():
     ok_psnr, _, _ = evaluate_promotion_gate(collapsed_psnr, prod, max_psnr_drop=1.5)
     assert ok_psnr is False
 
+    no_incumbent, reasons, _ = evaluate_promotion_gate(good_srgan, None)
+    assert no_incumbent is False
+    assert any("No Production incumbent" in reason for reason in reasons)
 
-def test_registry_promotion_and_api_resolver(tmp_path: Path):
+    missing_metric = {**good_srgan, "test_fid": float("nan")}
+    non_finite, reasons, _ = evaluate_promotion_gate(missing_metric, prod)
+    assert non_finite is False
+    assert any("missing or non-finite" in reason for reason in reasons)
+
+
+def test_fresh_mlflow_option_preserves_existing_database(tmp_path: Path):
+    db_file = tmp_path / "mlflow.db"
+    db_file.write_bytes(b"existing-mlflow-db")
+
+    with pytest.raises(FileExistsError, match="Refusing to delete existing MLflow database"):
+        run_all(fresh=True, root=tmp_path)
+
+    assert db_file.read_bytes() == b"existing-mlflow-db"
+
+
+def test_registry_promotion_and_api_resolver(tmp_path: Path, monkeypatch):
     cfg = _make_sample_config()
     (tmp_path / "configs").mkdir(parents=True)
     (tmp_path / "configs" / "srgan_run2.yaml").write_text(yaml.safe_dump(cfg), encoding="utf-8")
@@ -125,19 +153,73 @@ def test_registry_promotion_and_api_resolver(tmp_path: Path):
 
     _save_tiny_checkpoint(tmp_path / "checkpoints" / "srresnet_best.pt", cfg, "srresnet")
     _save_tiny_checkpoint(tmp_path / "checkpoints" / "srgan_generator_best.pt", cfg, "srgan")
+    monkeypatch.chdir(tmp_path)
 
     tracking_uri = f"sqlite:///{(tmp_path / 'mlflow.db').as_posix()}"
-    report = setup_and_promote_registry(tracking_uri=tracking_uri, root=tmp_path)
+    mlflow.set_tracking_uri(tracking_uri)
+    mlflow.set_registry_uri(tracking_uri)
+    mlflow.create_experiment(
+        "Test_Incumbent",
+        artifact_location=(tmp_path / "artifacts" / "incumbent").as_uri(),
+    )
+    mlflow.create_experiment(
+        "SR_Comparison",
+        artifact_location=(tmp_path / "artifacts" / "comparison").as_uri(),
+    )
+
+    incumbent_checkpoint = tmp_path / "checkpoints" / "srresnet_best.pt"
+    registry_cfg = {**cfg, "data": {"patch_size_lr": 16, "patch_size_hr": 64}}
+    incumbent_run_id = log_standardized_run(
+        experiment_name="Test_Incumbent",
+        run_name="existing_production_champion",
+        tags=build_registry_tags("srresnet", "Person 1", "test_incumbent", "Production"),
+        params=build_registry_params("SRResNet", 1e-4, 2, 2, registry_cfg),
+        metrics={"test_psnr": 23.62, "test_ssim": 0.59, "test_lpips": 0.58, "test_fid": 220.5},
+        checkpoint_path=incumbent_checkpoint,
+        tracking_uri=tracking_uri,
+    )
+    incumbent = register_and_transition_model(
+        run_id=incumbent_run_id,
+        model_name=REGISTERED_MODEL_NAME,
+        stage="Staging",
+        version_tags={"checkpoint_path": "checkpoints/srresnet_best.pt", "model_family": "srresnet"},
+        tracking_uri=tracking_uri,
+    )
+    fixture_registry = MlflowClient(tracking_uri=tracking_uri)
+    fixture_registry.set_registered_model_alias(
+        name=REGISTERED_MODEL_NAME,
+        alias="production",
+        version=incumbent["version"],
+    )
+    fixture_registry.transition_model_version_stage(
+        name=REGISTERED_MODEL_NAME,
+        version=incumbent["version"],
+        stage="Production",
+        archive_existing_versions=False,
+    )
+
+    no_approval_report = setup_and_promote_registry(tracking_uri=tracking_uri, root=tmp_path)
+    assert no_approval_report["promotion_gate"]["approved"] is True
+    assert no_approval_report["promotion_gate"]["production_updated"] is False
+    assert no_approval_report["production_version"] == incumbent["version"]
+    assert not (tmp_path / "configs" / "production_model.json").exists()
+
+    report = setup_and_promote_registry(
+        tracking_uri=tracking_uri,
+        root=tmp_path,
+        approve_production=True,
+    )
 
     assert report["promotion_gate"]["approved"] is True
-    assert report["production_version"] == "2"
+    assert report["promotion_gate"]["production_updated"] is True
+    assert report["production_version"] != incumbent["version"]
     stages = {str(v["version"]): v["current_stage"] for v in report["versions"]}
-    assert stages["1"] == "Archived"
-    assert stages["2"] == "Production"
+    assert stages[incumbent["version"]] == "Archived"
+    assert stages[report["production_version"]] == "Production"
 
     info = get_production_model_info(tracking_uri=tracking_uri, root=tmp_path)
     assert info["model_family"] == "srgan"
-    assert info["version"] == "2"
+    assert info["version"] == report["production_version"]
     assert Path(get_production_model_path(tracking_uri=tracking_uri, root=tmp_path)).name == "srgan_generator_best.pt"
 
     model, device, _ = load_production_model(tracking_uri=tracking_uri, root=tmp_path)
