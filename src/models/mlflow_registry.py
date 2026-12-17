@@ -229,74 +229,133 @@ def register_and_transition_model(
 def evaluate_promotion_gate(
     staging_metrics: Dict[str, float],
     production_metrics: Optional[Dict[str, float]],
-    max_psnr_drop: float = 1.5,
+    max_psnr_drop: float = 1.0,
+    max_ssim_drop: float = 0.06,
 ) -> Tuple[bool, List[str], Dict[str, Optional[float]]]:
-    """Apply the shared LPIPS/FID/PSNR guard without modifying MLflow state."""
+    """
+    Perceptual-first promotion policy.
+    Prioritizes LPIPS and FID while preserving
+    acceptable PSNR and SSIM quality.
+    """
+
     if not production_metrics:
-        return False, ["No Production incumbent is available; automatic bootstrap is blocked."], {}
+        return False, ["No Production incumbent is available; " "explicit bootstrap approval is required."], {}
+
+    def get_metric(metrics, key):
+        try:
+            value = float(metrics[key])
+            return value if math.isfinite(value) else None
+        except (KeyError, TypeError, ValueError):
+            return None
+
+    staging = {key: get_metric(staging_metrics, key) for key in ("test_lpips", "test_fid", "test_psnr", "test_ssim")}
+
+    production = {
+        key: get_metric(production_metrics, key) for key in ("test_lpips", "test_fid", "test_psnr", "test_ssim")
+    }
+
+    missing = [key for key in staging if staging[key] is None or production[key] is None]
+
+    if missing:
+        return False, ["Promotion blocked: missing or non-finite metrics: " + ", ".join(missing)], {}
 
     try:
         max_psnr_drop = float(max_psnr_drop)
+        max_ssim_drop = float(max_ssim_drop)
     except (TypeError, ValueError):
-        return False, ["Invalid PSNR drop guard; expected a finite non-negative value."], {}
-    if not math.isfinite(max_psnr_drop) or max_psnr_drop < 0:
-        return False, ["Invalid PSNR drop guard; expected a finite non-negative value."], {}
+        return False, ["Invalid quality thresholds."], {}
 
-    def finite_metric(metrics: Dict[str, float], key: str) -> Optional[float]:
-        value = metrics.get(key)
-        if value is None:
-            return None
-        try:
-            numeric_value = float(value)
-        except (TypeError, ValueError):
-            return None
-        return numeric_value if math.isfinite(numeric_value) else None
+    if not math.isfinite(max_psnr_drop) or not math.isfinite(max_ssim_drop) or max_psnr_drop < 0 or max_ssim_drop < 0:
+        return False, ["Invalid quality thresholds."], {}
 
-    st_lpips = finite_metric(staging_metrics, "test_lpips")
-    pr_lpips = finite_metric(production_metrics, "test_lpips")
-    st_fid = finite_metric(staging_metrics, "test_fid")
-    pr_fid = finite_metric(production_metrics, "test_fid")
-    st_psnr = finite_metric(staging_metrics, "test_psnr")
-    pr_psnr = finite_metric(production_metrics, "test_psnr")
     deltas = {
-        "psnr_delta": (st_psnr - pr_psnr) if st_psnr is not None and pr_psnr is not None else None,
-        "lpips_delta": (st_lpips - pr_lpips) if st_lpips is not None and pr_lpips is not None else None,
-        "fid_delta": (st_fid - pr_fid) if st_fid is not None and pr_fid is not None else None,
+        "psnr_delta": staging["test_psnr"] - production["test_psnr"],
+        "ssim_delta": staging["test_ssim"] - production["test_ssim"],
+        "lpips_delta": staging["test_lpips"] - production["test_lpips"],
+        "fid_delta": staging["test_fid"] - production["test_fid"],
     }
 
-    reasons: List[str] = []
     checks = {
-        "LPIPS": st_lpips is not None and pr_lpips is not None,
-        "FID": st_fid is not None and pr_fid is not None,
-        "PSNR": st_psnr is not None and pr_psnr is not None,
+        "LPIPS_perceptual": deltas["lpips_delta"] < 0,
+        "FID_perceptual": deltas["fid_delta"] < 0,
+        "PSNR_guard": deltas["psnr_delta"] >= -max_psnr_drop,
+        "SSIM_guard": deltas["ssim_delta"] >= -max_ssim_drop,
     }
-    missing = [name for name, available in checks.items() if not available]
-    if missing:
-        reasons.append("Promotion blocked: missing or non-finite metrics for " + ", ".join(missing))
 
-    lpips_ok = checks["LPIPS"] and st_lpips < pr_lpips
-    fid_ok = checks["FID"] and st_fid < pr_fid
-    psnr_ok = checks["PSNR"] and deltas["psnr_delta"] >= -max_psnr_drop
-    reasons.extend(
-        [
-            (
-                f"LPIPS improved: {pr_lpips:.4f} -> {st_lpips:.4f}"
-                if lpips_ok
-                else f"LPIPS did not improve: prod={pr_lpips}, staging={st_lpips}"
-            ),
-            (
-                f"FID improved: {pr_fid:.2f} -> {st_fid:.2f}"
-                if fid_ok
-                else f"FID did not improve: prod={pr_fid}, staging={st_fid}"
-            ),
-            (
-                f"PSNR drop within guard ({deltas['psnr_delta']:+.2f} dB >= -{max_psnr_drop:.2f} dB)"
-                if psnr_ok
-                else f"PSNR drop exceeds guard ({deltas['psnr_delta']} dB < -{max_psnr_drop:.2f} dB)"
-            ),
-        ]
+    reasons = [f"{name}: {'PASS' if passed else 'FAIL'}" for name, passed in checks.items()]
+
+    reasons.append(
+        "Promotion policy: perceptual quality has priority " "(LPIPS and FID), with PSNR and SSIM safeguards."
     )
-    return bool(lpips_ok and fid_ok and psnr_ok), reasons, deltas
+
+    return all(checks.values()), reasons, deltas
+
+
+def promote_existing_version_to_production(
+    version: str = "2",
+    baseline_version: str = "1",
+    approve_production: bool = False,
+    tracking_uri: Optional[str] = None,
+    model_name: str = REGISTERED_MODEL_NAME,
+) -> Dict[str, Any]:
+    """
+    Promote an already registered Staging version to Production.
+    Compare against the approved baseline without creating a new version.
+    Explicit approval is mandatory.
+    """
+    if not approve_production:
+        raise ValueError("Explicit approval required: pass approve_production=True.")
+
+    uri = get_tracking_uri(tracking_uri)
+    client = MlflowClient(tracking_uri=uri)
+
+    candidate = client.get_model_version(name=model_name, version=str(version))
+    baseline = client.get_model_version(name=model_name, version=str(baseline_version))
+
+    if candidate.current_stage != "Staging":
+        raise ValueError(f"Candidate v{version} must be in Staging; " f"current stage: {candidate.current_stage}")
+
+    if candidate.run_id == baseline.run_id:
+        raise ValueError("Candidate and baseline must be different runs.")
+
+    candidate_run = client.get_run(candidate.run_id)
+    baseline_run = client.get_run(baseline.run_id)
+
+    approved, reasons, deltas = evaluate_promotion_gate(
+        staging_metrics=candidate_run.data.metrics,
+        production_metrics=baseline_run.data.metrics,
+    )
+
+    if not approved:
+        raise ValueError("Promotion gate failed: " + "; ".join(reasons))
+
+    # Promote the existing version; do not create another model version.
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", FutureWarning)
+        client.transition_model_version_stage(
+            name=model_name,
+            version=str(version),
+            stage="Production",
+            archive_existing_versions=True,
+        )
+
+    client.set_registered_model_alias(
+        name=model_name,
+        alias="production",
+        version=str(version),
+    )
+
+    return {
+        "model_name": model_name,
+        "version": str(version),
+        "stage": "Production",
+        "alias": "production",
+        "run_id": candidate.run_id,
+        "baseline_version": str(baseline_version),
+        "gate_approved": approved,
+        "reasons": reasons,
+        "deltas": deltas,
+    }
 
 
 def resolve_registry_model(

@@ -17,6 +17,7 @@ from src.models.mlflow_registry import (
     log_standardized_run,
     register_and_transition_model,
     resolve_registry_model,
+    evaluate_promotion_gate,
 )
 
 
@@ -131,3 +132,128 @@ def test_mlflow_container_seed_script_keeps_candidates_in_staging():
     assert 'stage="Staging"' in script
     assert 'stage="Production"' not in script
     assert "production_model.json" not in script
+
+
+@pytest.fixture
+def promotion_metrics():
+    production = {
+        "test_psnr": 23.62,
+        "test_ssim": 0.59,
+        "test_lpips": 0.58,
+        "test_fid": 220.5,
+    }
+    candidate = {
+        "test_psnr": 22.97,
+        "test_ssim": 0.54,
+        "test_lpips": 0.43,
+        "test_fid": 194.2,
+    }
+    return production, candidate
+
+
+def test_promotion_gate_accepts_valid_candidate(promotion_metrics):
+    production, candidate = promotion_metrics
+
+    approved, reasons, deltas = evaluate_promotion_gate(candidate, production)
+
+    assert approved is True
+    assert all("PASS" in reason for reason in reasons[:4])
+    assert deltas["lpips_delta"] < 0
+    assert deltas["fid_delta"] < 0
+
+
+@pytest.mark.parametrize(
+    ("metric", "value"),
+    [
+        ("test_lpips", 0.65),
+        ("test_fid", 230.0),
+        ("test_psnr", 22.61),
+        ("test_ssim", 0.529),
+    ],
+)
+def test_promotion_gate_rejects_candidate_when_one_rule_fails(promotion_metrics, metric, value):
+    production, candidate = promotion_metrics
+    candidate[metric] = value
+
+    approved, reasons, _ = evaluate_promotion_gate(candidate, production)
+
+    assert approved is False
+    assert any("FAIL" in reason for reason in reasons[:4])
+
+
+@pytest.mark.parametrize(
+    "invalid_value",
+    [None, float("nan"), float("inf"), float("-inf")],
+)
+@pytest.mark.parametrize("target", ["candidate", "production"])
+def test_promotion_gate_rejects_missing_or_non_finite_metrics(promotion_metrics, invalid_value, target):
+    production, candidate = promotion_metrics
+    metrics = candidate if target == "candidate" else production
+    metrics["test_fid"] = invalid_value
+
+    approved, reasons, deltas = evaluate_promotion_gate(candidate, production)
+
+    assert approved is False
+    assert any("missing or non-finite" in reason for reason in reasons)
+    assert deltas == {}
+
+
+def test_promotion_gate_rejects_missing_metric(promotion_metrics):
+    production, candidate = promotion_metrics
+    del candidate["test_ssim"]
+
+    approved, reasons, _ = evaluate_promotion_gate(candidate, production)
+
+    assert approved is False
+    assert any("test_ssim" in reason for reason in reasons)
+
+
+@pytest.mark.parametrize(
+    ("metric", "value"),
+    [
+        ("test_lpips", 0.58),
+        ("test_fid", 220.5),
+    ],
+)
+def test_promotion_gate_requires_strict_perceptual_improvement(promotion_metrics, metric, value):
+    production, candidate = promotion_metrics
+    candidate[metric] = value
+
+    approved, reasons, _ = evaluate_promotion_gate(candidate, production)
+
+    assert approved is False
+    assert any("FAIL" in reason for reason in reasons[:4])
+
+
+@pytest.mark.parametrize(
+    ("psnr_threshold", "ssim_threshold"),
+    [
+        (-1.0, 0.06),
+        (1.0, -0.06),
+        (float("nan"), 0.06),
+        (1.0, float("inf")),
+        ("invalid", 0.06),
+    ],
+)
+def test_promotion_gate_rejects_invalid_thresholds(promotion_metrics, psnr_threshold, ssim_threshold):
+    production, candidate = promotion_metrics
+
+    approved, reasons, _ = evaluate_promotion_gate(
+        candidate,
+        production,
+        max_psnr_drop=psnr_threshold,
+        max_ssim_drop=ssim_threshold,
+    )
+
+    assert approved is False
+    assert any("Invalid quality thresholds" in reason for reason in reasons)
+
+
+def test_promotion_gate_requires_production_incumbent(promotion_metrics):
+    _, candidate = promotion_metrics
+
+    approved, reasons, deltas = evaluate_promotion_gate(candidate, None)
+
+    assert approved is False
+    assert any("No Production incumbent" in reason for reason in reasons)
+    assert deltas == {}

@@ -1,40 +1,37 @@
 {
-  "model_name": "SuperResolution_X4",
+  "model_name": "SR_SuperResolution_Generator",
   "experiment_name": "SR_Comparison",
-  "tracking_uri": "sqlite:///C:/Users/nasri/Downloads/Person2_SRGAN_final/Person2_SRGAN/mlflow.db",
+  "tracking_uri": "sqlite:///C:/Users/user/Desktop/restauration-photos-ia/mlflow.db",
   "runs": {
-    "bicubic": "3e968bfe948b4415a15b8aa6d40145ba",
-    "srresnet": "f2ebff6d38f54992b527773f98809799",
-    "srgan": "c960a658fdd44d398b60cad20fc0350e"
+    "bicubic": "69676e550d3f40b6a8497199419a6f01",
+    "srresnet": "32cdc1a559194001a3372766b19692e6",
+    "srgan": "4d81ab385aa347a4a7b38fa69bc78065"
   },
   "promotion_gate": {
-    "approved": true,
+    "approved": false,
+    "explicit_production_approval": false,
+    "production_updated": false,
+    "incumbent_version": null,
     "reasons": [
-      "LPIPS improved: 0.5829 -> 0.4332 (delta=-0.1497)",
-      "FID improved: 220.49 -> 194.17 (delta=-26.32)",
-      "PSNR drop within guard (-0.65 dB >= -1.50 dB)"
+      "No Production incumbent is available; automatic bootstrap is blocked."
     ],
-    "deltas": {
-      "psnr_delta": -0.650404948419741,
-      "lpips_delta": -0.14969914317131044,
-      "fid_delta": -26.321029663085938
-    },
+    "deltas": {},
     "max_psnr_drop": 1.5
   },
-  "production_version": "2",
+  "production_version": null,
   "production_pointer": "configs/production_model.json",
   "versions": [
     {
       "version": 1,
-      "current_stage": "Archived",
-      "run_id": "f2ebff6d38f54992b527773f98809799",
+      "current_stage": "Staging",
+      "run_id": "32cdc1a559194001a3372766b19692e6",
       "model_family": "srresnet",
-      "checkpoint_path": "checkpoints/person1_baseline/srresnet_best.pt"
+      "checkpoint_path": "checkpoints/srresnet_best.pt"
     },
     {
       "version": 2,
-      "current_stage": "Production",
-      "run_id": "c960a658fdd44d398b60cad20fc0350e",
+      "current_stage": "Staging",
+      "run_id": "4d81ab385aa347a4a7b38fa69bc78065",
       "model_family": "srgan",
       "checkpoint_path": "checkpoints/srgan_generator_best.pt"
     }

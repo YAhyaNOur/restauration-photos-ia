@@ -33,7 +33,11 @@ from src.mlops.monitoring import (
     extract_image_features,
 )
 from src.mlops.paths import import_srresnet
-from src.mlops.production_model import get_production_model_info, get_production_model_path, load_production_model
+from src.mlops.production_model import (
+    get_production_model_info,
+    get_production_model_path,
+    load_production_model,
+)
 from src.mlops.registry import evaluate_promotion_gate, setup_and_promote_registry
 from src.mlops.run_mlops import run_all
 from src.models.mlflow_registry import (
@@ -68,7 +72,7 @@ def _make_sample_config():
 
 def _save_tiny_checkpoint(path: Path, cfg: dict, model_type: str):
     SRResNet, _ = import_srresnet()
-    m = SRResNet(
+    model = SRResNet(
         in_channels=3,
         out_channels=3,
         num_features=cfg["model"]["num_features"],
@@ -79,7 +83,7 @@ def _save_tiny_checkpoint(path: Path, cfg: dict, model_type: str):
     torch.save(
         {
             "epoch": 2,
-            "model_state_dict": m.state_dict(),
+            "model_state_dict": model.state_dict(),
             "model_type": model_type,
             "val_psnr": 22.0,
             "val_ssim": 0.6,
@@ -104,16 +108,36 @@ def test_mlflow_standard_schema():
 
 
 def test_promotion_gate_rules():
-    prod = {"test_psnr": 23.62, "test_ssim": 0.59, "test_lpips": 0.58, "test_fid": 220.5}
-    good_srgan = {"test_psnr": 22.97, "test_ssim": 0.54, "test_lpips": 0.43, "test_fid": 194.2}
+    prod = {
+        "test_psnr": 23.62,
+        "test_ssim": 0.59,
+        "test_lpips": 0.58,
+        "test_fid": 220.5,
+    }
+    good_srgan = {
+        "test_psnr": 22.97,
+        "test_ssim": 0.54,
+        "test_lpips": 0.43,
+        "test_fid": 194.2,
+    }
     ok, _, _ = evaluate_promotion_gate(good_srgan, prod, max_psnr_drop=1.5)
     assert ok is True
 
-    bad_lpips = {"test_psnr": 23.5, "test_ssim": 0.59, "test_lpips": 0.65, "test_fid": 190.0}
+    bad_lpips = {
+        "test_psnr": 23.5,
+        "test_ssim": 0.59,
+        "test_lpips": 0.65,
+        "test_fid": 190.0,
+    }
     ok_bad, _, _ = evaluate_promotion_gate(bad_lpips, prod, max_psnr_drop=1.5)
     assert ok_bad is False
 
-    collapsed_psnr = {"test_psnr": 18.0, "test_ssim": 0.30, "test_lpips": 0.40, "test_fid": 180.0}
+    collapsed_psnr = {
+        "test_psnr": 18.0,
+        "test_ssim": 0.30,
+        "test_lpips": 0.40,
+        "test_fid": 180.0,
+    }
     ok_psnr, _, _ = evaluate_promotion_gate(collapsed_psnr, prod, max_psnr_drop=1.5)
     assert ok_psnr is False
 
@@ -144,12 +168,17 @@ def test_registry_promotion_and_api_resolver(tmp_path: Path, monkeypatch):
 
     metrics_dir = tmp_path / "results" / "metrics"
     metrics_dir.mkdir(parents=True)
-    with open(metrics_dir / "final_test_metrics.csv", "w", newline="", encoding="utf-8") as f:
-        w = csv.writer(f)
-        w.writerow(["model", "psnr", "ssim", "lpips", "fid"])
-        w.writerow(["Bicubic", 22.71, 0.538, 0.770, 236.6])
-        w.writerow(["SRResNet", 23.62, 0.592, 0.583, 220.5])
-        w.writerow(["SRGAN", 22.97, 0.540, 0.433, 194.2])
+    with open(
+        metrics_dir / "final_test_metrics.csv",
+        "w",
+        newline="",
+        encoding="utf-8",
+    ) as file:
+        writer = csv.writer(file)
+        writer.writerow(["model", "psnr", "ssim", "lpips", "fid"])
+        writer.writerow(["Bicubic", 22.71, 0.538, 0.770, 236.6])
+        writer.writerow(["SRResNet", 23.62, 0.592, 0.583, 220.5])
+        writer.writerow(["SRGAN", 22.97, 0.540, 0.433, 194.2])
 
     _save_tiny_checkpoint(tmp_path / "checkpoints" / "srresnet_best.pt", cfg, "srresnet")
     _save_tiny_checkpoint(tmp_path / "checkpoints" / "srgan_generator_best.pt", cfg, "srgan")
@@ -174,7 +203,12 @@ def test_registry_promotion_and_api_resolver(tmp_path: Path, monkeypatch):
         run_name="existing_production_champion",
         tags=build_registry_tags("srresnet", "Person 1", "test_incumbent", "Production"),
         params=build_registry_params("SRResNet", 1e-4, 2, 2, registry_cfg),
-        metrics={"test_psnr": 23.62, "test_ssim": 0.59, "test_lpips": 0.58, "test_fid": 220.5},
+        metrics={
+            "test_psnr": 23.62,
+            "test_ssim": 0.59,
+            "test_lpips": 0.58,
+            "test_fid": 220.5,
+        },
         checkpoint_path=incumbent_checkpoint,
         tracking_uri=tracking_uri,
     )
@@ -182,7 +216,10 @@ def test_registry_promotion_and_api_resolver(tmp_path: Path, monkeypatch):
         run_id=incumbent_run_id,
         model_name=REGISTERED_MODEL_NAME,
         stage="Staging",
-        version_tags={"checkpoint_path": "checkpoints/srresnet_best.pt", "model_family": "srresnet"},
+        version_tags={
+            "checkpoint_path": "checkpoints/srresnet_best.pt",
+            "model_family": "srresnet",
+        },
         tracking_uri=tracking_uri,
     )
     fixture_registry = MlflowClient(tracking_uri=tracking_uri)
@@ -198,7 +235,10 @@ def test_registry_promotion_and_api_resolver(tmp_path: Path, monkeypatch):
         archive_existing_versions=False,
     )
 
-    no_approval_report = setup_and_promote_registry(tracking_uri=tracking_uri, root=tmp_path)
+    no_approval_report = setup_and_promote_registry(
+        tracking_uri=tracking_uri,
+        root=tmp_path,
+    )
     assert no_approval_report["promotion_gate"]["approved"] is True
     assert no_approval_report["promotion_gate"]["production_updated"] is False
     assert no_approval_report["production_version"] == incumbent["version"]
@@ -220,14 +260,18 @@ def test_registry_promotion_and_api_resolver(tmp_path: Path, monkeypatch):
     info = get_production_model_info(tracking_uri=tracking_uri, root=tmp_path)
     assert info["model_family"] == "srgan"
     assert info["version"] == report["production_version"]
-    assert Path(get_production_model_path(tracking_uri=tracking_uri, root=tmp_path)).name == "srgan_generator_best.pt"
+    production_path = get_production_model_path(
+        tracking_uri=tracking_uri,
+        root=tmp_path,
+    )
+    assert Path(production_path).name == "srgan_generator_best.pt"
 
     model, device, _ = load_production_model(tracking_uri=tracking_uri, root=tmp_path)
     with torch.no_grad():
-        out = model(torch.zeros(1, 3, 16, 16, device=device))
-    assert out.shape == (1, 3, 64, 64)
+        output = model(torch.zeros(1, 3, 16, 16, device=device))
+    assert output.shape == (1, 3, 64, 64)
 
-    # Also verify pointer fallback works when registry URI is inaccessible
+    # Also verify pointer fallback works when registry URI is inaccessible.
     pointer = tmp_path / "configs" / "production_model.json"
     assert pointer.exists()
     pointer_data = json.loads(pointer.read_text(encoding="utf-8"))
@@ -241,24 +285,44 @@ def test_monitoring_latency_and_data_drift(tmp_path: Path):
     drifted_imgs = [Image.fromarray(rng.integers(10, 45, size=(32, 32, 3), dtype=np.uint8)) for _ in range(25)]
 
     profile = build_reference_profile(ref_imgs, out_path=tmp_path / "ref.json")
-    in_report = detect_data_drift(profile, [extract_image_features(im) for im in in_dist_imgs])
+    in_report = detect_data_drift(
+        profile,
+        [extract_image_features(image) for image in in_dist_imgs],
+    )
     assert in_report["drift_detected"] is False
 
-    out_report = detect_data_drift(profile, [extract_image_features(im) for im in drifted_imgs])
+    out_report = detect_data_drift(
+        profile,
+        [extract_image_features(image) for image in drifted_imgs],
+    )
     assert out_report["drift_detected"] is True
     assert out_report["status"] == "ALERT"
 
     SRResNet, _ = import_srresnet()
-    tiny = SRResNet(in_channels=3, out_channels=3, num_features=8, num_blocks=1, scale=4)
+    tiny = SRResNet(
+        in_channels=3,
+        out_channels=3,
+        num_features=8,
+        num_blocks=1,
+        scale=4,
+    )
     jsonl = tmp_path / "latency.jsonl"
     bench = benchmark_inference(
-        tiny, in_dist_imgs[:4], torch.device("cpu"), warmup=1, sla_ms=2000.0, log_jsonl_path=jsonl
+        tiny,
+        in_dist_imgs[:4],
+        torch.device("cpu"),
+        warmup=1,
+        sla_ms=2000.0,
+        log_jsonl_path=jsonl,
     )
     assert bench["n_inferences"] == 4
     assert bench["sla_ok"] is True
     assert jsonl.exists()
 
-    mon = InferenceMonitor(log_jsonl_path=tmp_path / "live.jsonl", reference_profile_path=tmp_path / "ref.json")
-    out_img, rec = mon.observe(in_dist_imgs[0], lambda im: im)
+    monitor = InferenceMonitor(
+        log_jsonl_path=tmp_path / "live.jsonl",
+        reference_profile_path=tmp_path / "ref.json",
+    )
+    out_img, record = monitor.observe(in_dist_imgs[0], lambda image: image)
     assert out_img.size == (32, 32)
-    assert rec["latency_ms"] >= 0.0
+    assert record["latency_ms"] >= 0.0
