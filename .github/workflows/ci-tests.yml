@@ -20,17 +20,18 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Installer les outils et dependances API
+      - name: Installer les outils et dependances API et orchestration
         run: |
           pip install --upgrade pip
           pip install flake8==7.5.0 black==26.10.1 pytest
           pip install -r requirements-api.txt
+          pip install -r requirements-orchestration.txt
 
       - name: Verifier le style avec flake8
-        run: flake8 src backend
+        run: flake8 src backend tests
 
       - name: Verifier le formatage avec black
-        run: black --check src backend
+        run: black --check src backend tests
 
       - name: Lancer les tests avec pytest
         run: pytest -v tests backend/tests
@@ -39,6 +40,33 @@ jobs:
         run: |
           python -c "import yaml; yaml.load(open('.github/workflows/ci-tests.yml', encoding='utf-8'), Loader=yaml.BaseLoader)"
           docker compose config --quiet
+
+      - name: Valider les configurations Orchestration et Monitoring
+        run: |
+          python -c "import yaml; yaml.safe_load(open('prefect.yaml', encoding='utf-8'))"
+          python -c "import yaml; yaml.safe_load(open('monitoring/prometheus/prometheus.yml', encoding='utf-8'))"
+          python -c "import yaml; yaml.safe_load(open('monitoring/prometheus/alerts.yml', encoding='utf-8'))"
+          python -c "import yaml; yaml.safe_load(open('monitoring/grafana/provisioning/datasources/prometheus.yml', encoding='utf-8'))"
+          python -c "import yaml; yaml.safe_load(open('monitoring/grafana/provisioning/dashboards/dashboard.yml', encoding='utf-8'))"
+          python -m json.tool monitoring/grafana/dashboards/srgan-monitoring.json > /dev/null
+
+      - name: Valider Prometheus et ses alertes
+        run: |
+
+      - name: Valider Prometheus et ses alertes
+        run: |
+          docker run --rm \
+            --entrypoint=/bin/promtool \
+            -v "$PWD/monitoring/prometheus:/etc/prometheus:ro" \
+            prom/prometheus:v3.13.7 \
+            check config /etc/prometheus/prometheus.yml
+
+          docker run --rm \
+            --entrypoint=/bin/promtool \
+            -v "$PWD/monitoring/prometheus:/etc/prometheus:ro" \
+            prom/prometheus:v3.13.7 \
+            check rules /etc/prometheus/alerts.yml
+
 
   docker-build:
     runs-on: ubuntu-latest
